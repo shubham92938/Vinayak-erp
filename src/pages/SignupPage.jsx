@@ -11,7 +11,7 @@ import './SignupPage.css'
 export default function SignupPage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { isAuthenticated, register } = useAuth()
+  const { authReady, isAuthenticated, register } = useAuth()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -25,7 +25,7 @@ export default function SignupPage() {
     if (error) setError('')
   }
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
     if (isSubmitting) return
 
@@ -50,7 +50,7 @@ export default function SignupPage() {
 
     setIsSubmitting(true)
     try {
-      register({ name, email, password: form.password })
+      await register({ name, email, password: form.password })
       toast.success('Account created successfully')
       navigate('/home', { replace: true })
     } catch (cause) {
@@ -67,7 +67,7 @@ export default function SignupPage() {
         <div className="login-page__showcase-copy">
           <span className="login-page__showcase-kicker"><Sparkles size={14} aria-hidden="true" /> Start with a clear workspace</span>
           <h1>Make work<br /><em>flow better.</em></h1>
-          <p>Create your local Vinayak ERP account, then add or open the firms you manage from one focused workspace.</p>
+          <p>Create your Vinayak ERP account, then wait for a Super Admin to grant access to the firms you manage.</p>
           <ul className="login-page__proof-points">
             <li><ShieldCheck size={16} aria-hidden="true" /> Built for multi-firm work</li>
             <li><ShieldCheck size={16} aria-hidden="true" /> Your access stays private</li>
@@ -85,7 +85,7 @@ export default function SignupPage() {
           <div className="login-card__header">
             <span className="login-card__kicker"><UserPlus size={14} aria-hidden="true" /> New workspace account</span>
             <h2>Create your account</h2>
-            <p>Set up your local administrator account in a few seconds.</p>
+            <p>Set up your account in a few seconds. Firm access is granted by an administrator.</p>
           </div>
 
           <form className="login-form signup-form" onSubmit={submit} noValidate>
@@ -145,12 +145,12 @@ export default function SignupPage() {
             </label>
 
             {error && <p className="login-form__error" role="alert">{error}</p>}
-            <button type="submit" className="login-submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating account…' : 'Create Account'}
+            <button type="submit" className="login-submit" disabled={isSubmitting || !authReady}>
+              {!authReady ? 'Checking session…' : isSubmitting ? 'Creating account…' : 'Create Account'}
             </button>
             <p className="signup-page__signin">Already have an account? <Link to="/login">Sign in</Link></p>
           </form>
-          <p className="login-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> You can create firms and manage access after signing in.</p>
+          <p className="login-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Your account stays secure while access is being reviewed.</p>
         </div>
       </main>
     </div>

@@ -9,8 +9,26 @@ export function useAppContext() {
 }
 
 export function useAuth() {
-  const { currentUser, isAuthenticated, login, register, updateProfile, updatePassword, logout } = useAppContext()
-  return { currentUser, isAuthenticated, login, register, updateProfile, updatePassword, logout }
+  const {
+    currentUser,
+    authReady,
+    isAuthenticated,
+    login,
+    register,
+    updateProfile,
+    updatePassword,
+    logout,
+  } = useAppContext()
+  return {
+    currentUser,
+    authReady,
+    isAuthenticated,
+    login,
+    register,
+    updateProfile,
+    updatePassword,
+    logout,
+  }
 }
 
 export function useTheme() {
@@ -23,6 +41,7 @@ export function useFirmContext() {
   const {
     firms,
     accessibleFirms,
+    liveFirmAccess,
     currentFirm,
     currentFirmId,
     selectFirm,
@@ -31,6 +50,7 @@ export function useFirmContext() {
   return {
     firms,
     accessibleFirms,
+    liveFirmAccess,
     currentFirm,
     currentFirmId,
     selectFirm,

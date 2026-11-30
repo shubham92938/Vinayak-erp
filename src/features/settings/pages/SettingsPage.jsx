@@ -260,8 +260,10 @@ function ProfileSection() {
     email: currentUser?.email ?? '',
   }))
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' })
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const name = form.name.trim()
     const email = form.email.trim().toLowerCase()
     if (name.length < 2) {
@@ -272,25 +274,31 @@ function ProfileSection() {
       toast.error('Enter a valid email address.')
       return
     }
+    setIsSavingProfile(true)
     try {
-      updateProfile({ name, email })
+      await updateProfile({ name, email })
       toast.success('Profile saved.')
     } catch (error) {
       toast.error(error?.message ?? 'Unable to save your profile.')
+    } finally {
+      setIsSavingProfile(false)
     }
   }
 
-  const handlePasswordChange = () => {
+  const handlePasswordChange = async () => {
     if (passwordForm.next !== passwordForm.confirm) {
       toast.error('New passwords do not match.')
       return
     }
+    setIsChangingPassword(true)
     try {
-      updatePassword(passwordForm.current, passwordForm.next)
+      await updatePassword(passwordForm.current, passwordForm.next)
       setPasswordForm({ current: '', next: '', confirm: '' })
-      toast.success('Password updated.')
+      toast.success('Password updated. Please sign in again.')
     } catch (error) {
       toast.error(error?.message ?? 'Unable to update your password.')
+    } finally {
+      setIsChangingPassword(false)
     }
   }
 
@@ -318,7 +326,9 @@ function ProfileSection() {
               <FormInput type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} aria-label="Email" autoComplete="email" />
             </FormField>
             <FormActions>
-              <Button type="submit" variant="primary">Save Profile</Button>
+              <Button type="submit" variant="primary" disabled={isSavingProfile}>
+                {isSavingProfile ? 'Saving…' : 'Save Profile'}
+              </Button>
             </FormActions>
           </FormSection>
         </form>
@@ -338,7 +348,9 @@ function ProfileSection() {
               </FormField>
             </FormGrid>
             <FormActions>
-              <Button type="submit" variant="secondary">Update Password</Button>
+              <Button type="submit" variant="secondary" disabled={isChangingPassword}>
+                {isChangingPassword ? 'Updating…' : 'Update Password'}
+              </Button>
             </FormActions>
           </form>
         </SettingsCard>

@@ -1,83 +1,232 @@
 import {
-  changeUserPassword,
-  createUser,
-  findUserByCredentials,
-  getCurrentAuthenticatedUser,
-  getUserById,
-  recordLogin,
-  saveUser,
-  setCurrentUserId,
-} from '../features/users/services/userService'
+  apiPatch,
+  apiPost,
+  clearAccessToken,
+  refreshAccessToken,
+  setAccessToken,
+} from './apiClient'
 
-const SESSION_KEY = 'vinayak-erp-session'
+let restorePromise = null
 
-function canUseStorage() {
-  return typeof window !== 'undefined' && Boolean(window.localStorage)
+function copyPermissionMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).map(([moduleId, permissions]) => [
+      moduleId,
+      { ...(permissions ?? {}) },
+    ]),
+  )
 }
 
-export function getSessionUser() {
-  if (!canUseStorage()) return null
+function normalizePermissionStrings(permissionStrings) {
+  if (!Array.isArray(permissionStrings)) return copyPermissionMap(permissionStrings)
 
-  try {
-    const userId = window.localStorage.getItem(SESSION_KEY)
-    if (!userId) return null
-    const user = getUserById(userId)
-    if (!user || user.status === 'inactive') {
-      window.localStorage.removeItem(SESSION_KEY)
-      return null
+  const permissions = {}
+  const dataPermissions = {}
+
+  permissionStrings.forEach((permission) => {
+    if (typeof permission !== 'string') return
+    const [moduleId, action, scope] = permission.split(':').map((part) => part.trim())
+    if (!moduleId || !action) return
+
+    permissions[moduleId] = {
+      ...(permissions[moduleId] ?? {}),
+      [action]: true,
     }
-    setCurrentUserId(user.id)
-    return user
-  } catch {
-    return null
-  }
-}
-
-export function authenticate(email, password) {
-  const user = findUserByCredentials(email, password)
-  if (!user || user.status === 'inactive') {
-    throw new Error('Invalid login ID or password')
-  }
-
-  const updated = recordLogin(user.id) ?? user
-  if (canUseStorage()) window.localStorage.setItem(SESSION_KEY, user.id)
-  return updated
-}
-
-export function register({ name, email, password }) {
-  const user = createUser({
-    name,
-    email,
-    password,
-    role: 'super_admin',
-    firmId: null,
-    status: 'active',
+    dataPermissions[moduleId] = {
+      ...(dataPermissions[moduleId] ?? {}),
+      [`${action}Own`]: true,
+      ...(scope === 'all' ? { [`${action}All`]: true } : {}),
+    }
   })
-  const authenticatedUser = recordLogin(user.id) ?? user
-  if (canUseStorage()) window.localStorage.setItem(SESSION_KEY, user.id)
-  return authenticatedUser
+
+  return { permissions, dataPermissions }
 }
 
-export function updateProfile(userId, profile) {
-  const updated = saveUser(userId, {
+function normalizeDataPermissions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).map(([moduleId, permissions]) => [
+      moduleId,
+      { ...(permissions ?? {}) },
+    ]),
+  )
+}
+
+function addFirmPermissionAlias(result, permission) {
+  if (typeof permission !== 'string') return
+  const [moduleId, action, scope] = permission.split(':').map((part) => part.trim())
+  if (moduleId !== 'Firms' || !action) return
+
+  const aliases = {
+    view: ['viewFirmDetails'],
+    edit: ['editFirmDetails', ...(scope === 'all' ? ['editAllFirms'] : [])],
+    create: ['createFirms'],
+    manage: ['manageAllFirms'],
+  }
+  aliases[action]?.forEach((alias) => {
+    result[alias] = true
+  })
+}
+
+function normalizeFirmPermissions(value) {
+  if (!value || typeof value !== 'object') return {}
+
+  const normalized = {}
+  Object.entries(value).forEach(([key, permissions]) => {
+    if (typeof permissions === 'boolean') {
+      normalized[key] = permissions
+      return
+    }
+
+    if (Array.isArray(permissions)) {
+      // Keep the backend's per-firm entries while also exposing the legacy
+      // boolean aliases consumed by accessControl.js.
+      normalized[key] = [...permissions]
+      permissions.forEach((permission) => addFirmPermissionAlias(normalized, permission))
+      return
+    }
+
+    if (permissions && typeof permissions === 'object') {
+      normalized[key] = { ...permissions }
+    }
+  })
+  return normalized
+}
+
+function normalizeFirm(firm) {
+  const id = firm?.id ?? firm?.firmId ?? null
+  if (!id) return null
+  const name = firm.name ?? 'Firm'
+  const parts = String(name).trim().split(/\s+/).filter(Boolean)
+  const initials = parts.length > 1
+    ? `${parts[0][0]}${parts.at(-1)[0]}`.toUpperCase()
+    : String(parts[0] ?? 'F').slice(0, 2).toUpperCase()
+
+  return {
+    ...firm,
+    id,
+    firmId: id,
+    initials: firm.initials ?? initials,
+    status: firm.status ?? 'active',
+  }
+}
+
+export function normalizeUser(rawUser, topLevelPermissions = null, accessibleFirms = []) {
+  const source = rawUser ?? {}
+  const hasSourcePermissions = Array.isArray(source.permissions)
+    || Boolean(source.permissions && typeof source.permissions === 'object')
+  const permissionSource = hasSourcePermissions ? source.permissions : topLevelPermissions
+  const normalizedPermissions = normalizePermissionStrings(permissionSource)
+  const permissions = Array.isArray(permissionSource)
+    ? normalizedPermissions.permissions
+    : copyPermissionMap(permissionSource)
+  const dataPermissions = Array.isArray(permissionSource)
+    ? normalizedPermissions.dataPermissions
+    : normalizeDataPermissions(source.dataPermissions)
+  const rawFirmAccessIds = Array.isArray(source.firmAccessIds) ? [...source.firmAccessIds] : []
+  const accessibleFirmIds = accessibleFirms.map((firm) => firm.id).filter(Boolean)
+  const firmAccessIds = rawFirmAccessIds.includes('*')
+    ? [...new Set([...rawFirmAccessIds, ...accessibleFirmIds])]
+    : rawFirmAccessIds
+
+  return {
+    ...source,
+    id: source.id ?? source._id,
+    permissions,
+    dataPermissions,
+    firmPermissions: normalizeFirmPermissions(source.firmPermissions),
+    firmAccessIds,
+    role: source.role,
+    status: source.status ?? 'active',
+  }
+}
+
+export function normalizeSession(payload) {
+  const source = payload ?? {}
+  const accessibleFirms = (source.accessibleFirms ?? [])
+    .map(normalizeFirm)
+    .filter(Boolean)
+  const user = normalizeUser(source.user, source.permissions, accessibleFirms)
+
+  const sessionPermissionSource = source.permissions ?? source.user?.permissions
+
+  return {
+    ...source,
+    user,
+    accessibleFirms,
+    permissions: Array.isArray(sessionPermissionSource)
+      ? normalizePermissionStrings(sessionPermissionSource).permissions
+      : copyPermissionMap(sessionPermissionSource ?? user.permissions),
+  }
+}
+
+export function restoreSession() {
+  if (restorePromise) return restorePromise
+
+  restorePromise = refreshAccessToken().then((session) => normalizeSession(session))
+  return restorePromise
+}
+
+export async function authenticate(email, password) {
+  const result = await apiPost('/auth/login', {
+    email: String(email ?? '').trim().toLowerCase(),
+    password,
+  })
+  const session = normalizeSession(result.data)
+  setAccessToken(result.data?.accessToken)
+  return session
+}
+
+export async function register({ name, email, password }) {
+  const result = await apiPost('/auth/register', {
+    name: String(name ?? '').trim(),
+    email: String(email ?? '').trim().toLowerCase(),
+    password,
+  })
+  const session = normalizeSession(result.data)
+  setAccessToken(result.data?.accessToken)
+  return session
+}
+
+export async function updateProfile(_userId, profile) {
+  const result = await apiPatch('/me/profile', {
     name: profile.name,
     email: profile.email,
   })
-  if (!updated) throw new Error('Unable to find your account')
-  return updated
+  return normalizeUser(result.data)
 }
 
-export function updatePassword(userId, currentPassword, nextPassword) {
-  return changeUserPassword(userId, currentPassword, nextPassword)
+export async function updatePassword(_userId, currentPassword, nextPassword) {
+  const result = await apiPost('/auth/change-password', {
+    currentPassword,
+    newPassword: nextPassword,
+  })
+  // The backend revokes every refresh session and invalidates the current
+  // access token. The user must sign in again after a successful change.
+  clearAccessToken()
+  return result.data
 }
 
-export function logout() {
-  setCurrentUserId(null)
-  if (canUseStorage()) window.localStorage.removeItem(SESSION_KEY)
+export async function logout() {
+  try {
+    await apiPost('/auth/logout', null)
+  } catch {
+    // A local logout must still complete if the backend is unavailable or the
+    // refresh cookie has already expired.
+  } finally {
+    clearAccessToken()
+  }
+}
+
+// Kept as a compatibility export for demo-only modules. Authentication itself
+// never reads or writes browser storage in the API-backed phase.
+export function getSessionUser() {
+  return null
 }
 
 export function getAuthenticatedUser() {
-  return getCurrentAuthenticatedUser() ?? getSessionUser()
+  return null
 }
 
 export const DEMO_PASSWORD = 'demo123'
