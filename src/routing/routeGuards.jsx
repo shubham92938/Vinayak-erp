@@ -1,13 +1,16 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
 import { canAccessFirm, canViewFirmDetails, hasModulePermission } from '../core/accessControl'
-import { getFirmById } from '../core/firmStore'
 import { useAuth, useFirmContext } from '../context/hooks'
 import MainLayout from '../layouts/MainLayout/MainLayout'
 
 export function ProtectedRoute({ children }) {
-  const { isAuthenticated } = useAuth()
+  const { authReady, isAuthenticated } = useAuth()
   const location = useLocation()
+
+  if (!authReady) {
+    return <div className="route-loading" role="status">Restoring your session…</div>
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
@@ -29,9 +32,9 @@ function deniedState(location, firmId) {
 export function WorkspaceRoute() {
   const { currentUser } = useAuth()
   const { firmId } = useParams()
-  const { currentFirmId, selectFirm } = useFirmContext()
+  const { accessibleFirms, currentFirmId, selectFirm } = useFirmContext()
   const location = useLocation()
-  const firm = getFirmById(firmId)
+  const firm = accessibleFirms.find((entry) => entry.id === firmId)
   const isAllowed = Boolean(currentUser && firm && firm.status !== 'inactive' && canAccessFirm(currentUser, firmId))
 
   useEffect(() => {
@@ -52,9 +55,9 @@ export function WorkspaceRoute() {
 export function FirmProfileRoute() {
   const { currentUser } = useAuth()
   const { firmId } = useParams()
-  const { currentFirmId, selectFirm } = useFirmContext()
+  const { accessibleFirms, currentFirmId, selectFirm } = useFirmContext()
   const location = useLocation()
-  const firm = getFirmById(firmId)
+  const firm = accessibleFirms.find((entry) => entry.id === firmId)
   const isAllowed = Boolean(currentUser && firm && canViewFirmDetails(currentUser, firmId))
 
   useEffect(() => {

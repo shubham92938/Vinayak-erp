@@ -72,9 +72,15 @@ export default function HomePage() {
   const location = useLocation()
   const toast = useToast()
   const { currentUser, logout } = useAuth()
-  const { accessibleFirms, selectFirm } = useFirmContext()
+  const { accessibleFirms, liveFirmAccess, selectFirm } = useFirmContext()
+  const canCreateDemoFirm = !liveFirmAccess && canCreateFirm(currentUser)
   const [search, setSearch] = useState('')
   const [showCreateForm, setShowCreateForm] = useState(false)
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     if (!location.state?.accessDenied) return
@@ -124,7 +130,7 @@ export default function HomePage() {
               <small>{currentUser?.role === 'super_admin' ? 'Super Admin' : currentUser?.role?.replaceAll('_', ' ')}</small>
             </span>
           </span>
-          <Button variant="ghost" size="sm" leadingIcon={<LogOut size={15} />} onClick={logout}>Logout</Button>
+          <Button variant="ghost" size="sm" leadingIcon={<LogOut size={15} />} onClick={handleLogout}>Logout</Button>
         </div>
       </header>
 
@@ -135,7 +141,7 @@ export default function HomePage() {
             <h1>Your Workspaces</h1>
             <p className="firm-home__description">Manage and access your business firms.</p>
           </div>
-          {canCreateFirm(currentUser) && (
+          {canCreateDemoFirm && (
             <Button leadingIcon={<Plus size={16} />} onClick={() => setShowCreateForm(true)}>
               Create New Firm
             </Button>
@@ -169,9 +175,9 @@ export default function HomePage() {
         ) : (
           <section className="firm-home__empty" aria-live="polite">
             <span className="firm-home__empty-icon"><BriefcaseBusiness size={22} aria-hidden="true" /></span>
-            <h2>{accessibleFirms.length === 0 ? 'No firms are available' : 'No firms found'}</h2>
-            <p>{accessibleFirms.length === 0 ? 'A Super Admin can create a firm and assign access to you.' : 'Try a different search term.'}</p>
-            {canCreateFirm(currentUser) && accessibleFirms.length === 0 && (
+            <h2>{accessibleFirms.length === 0 ? 'Waiting for firm access' : 'No firms found'}</h2>
+            <p>{accessibleFirms.length === 0 ? 'Your account is ready. Ask a Super Admin to grant you access to a firm.' : 'Try a different search term.'}</p>
+            {canCreateDemoFirm && accessibleFirms.length === 0 && (
               <Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => setShowCreateForm(true)}>Create New Firm</Button>
             )}
           </section>

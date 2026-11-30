@@ -1,20 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as authService from '../core/authService'
 import { getFirms, subscribeToFirms } from '../core/firmStore'
 import { getAccessibleFirms } from '../core/accessControl'
 import { setActiveFirmId } from '../core/firmContextStore'
+import { setAuthFailureHandler } from '../core/apiClient'
 import { AppContext } from './context'
-import {
-  getCurrentAuthenticatedUser,
-  subscribeToUsers,
-} from '../features/users/services/userService'
+
+function mergeSessionFirm(sessionFirm, localFirm) {
+  return {
+    ...(localFirm ?? {}),
+    ...sessionFirm,
+    id: sessionFirm.id,
+    firmId: sessionFirm.id,
+    initials: sessionFirm.initials ?? localFirm?.initials ?? 'F',
+  }
+}
 
 export function AppProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(() => authService.getSessionUser())
+  const navigate = useNavigate()
+  const [currentUser, setCurrentUser] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [sessionFirms, setSessionFirms] = useState(null)
   const [currentFirmId, setCurrentFirmId] = useState(null)
   const [firms, setFirms] = useState(() => getFirms())
   const [firmVersion, setFirmVersion] = useState(0)
   const [userVersion, setUserVersion] = useState(0)
+
+  const clearSessionState = useCallback(() => {
+    setCurrentUser(null)
+    setSessionFirms(null)
+    setCurrentFirmId(null)
+    setActiveFirmId(null)
+  }, [])
 
   useEffect(
     () =>
@@ -25,32 +43,52 @@ export function AppProvider({ children }) {
     [],
   )
 
-  useEffect(
-    () =>
-      subscribeToUsers(() => {
-        const latest = getCurrentAuthenticatedUser()
-        setUserVersion((value) => value + 1)
-        if (!latest || latest.status === 'inactive') {
-          authService.logout()
-          setCurrentUser(null)
-          setCurrentFirmId(null)
-          setActiveFirmId(null)
-          return
-        }
-        setCurrentUser((previous) =>
-          JSON.stringify(previous) === JSON.stringify(latest) ? previous : latest,
-        )
-      }),
-    [],
-  )
+  useEffect(() => {
+    const unregister = setAuthFailureHandler(() => {
+      clearSessionState()
+      if (window.location.pathname !== '/login') navigate('/login', { replace: true })
+    })
+    return unregister
+  }, [clearSessionState, navigate])
 
-  const accessibleFirms = useMemo(
-    () => getAccessibleFirms(currentUser, firms),
-    [currentUser, firms],
-  )
+  const applySession = useCallback((session) => {
+    setCurrentUser(session.user)
+    setSessionFirms(session.accessibleFirms ?? [])
+    setCurrentFirmId(null)
+    setActiveFirmId(null)
+    setUserVersion((value) => value + 1)
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+
+    authService.restoreSession()
+      .then((session) => {
+        if (isMounted) applySession(session)
+      })
+      .catch(() => {
+        if (isMounted) clearSessionState()
+      })
+      .finally(() => {
+        if (isMounted) setAuthReady(true)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [applySession, clearSessionState])
+
+  const accessibleFirms = useMemo(() => {
+    if (!currentUser) return []
+    if (sessionFirms === null) return getAccessibleFirms(currentUser, firms)
+
+    const localFirmsById = new Map(firms.map((firm) => [firm.id ?? firm.firmId, firm]))
+    return sessionFirms.map((firm) => mergeSessionFirm(firm, localFirmsById.get(firm.id)))
+  }, [currentUser, firms, sessionFirms])
+
   const currentFirm = useMemo(
-    () => firms.find((firm) => firm.id === currentFirmId) ?? null,
-    [currentFirmId, firms],
+    () => accessibleFirms.find((firm) => firm.id === currentFirmId) ?? null,
+    [accessibleFirms, currentFirmId],
   )
 
   useEffect(() => {
@@ -60,40 +98,36 @@ export function AppProvider({ children }) {
     setActiveFirmId(null)
   }, [accessibleFirms, currentFirmId])
 
-  const login = useCallback((email, password) => {
-    const user = authService.authenticate(email, password)
-    setCurrentUser(user)
-    setCurrentFirmId(null)
-    setActiveFirmId(null)
-    return user
-  }, [])
+  const login = useCallback(async (email, password) => {
+    const session = await authService.authenticate(email, password)
+    applySession(session)
+    return session.user
+  }, [applySession])
 
-  const register = useCallback((registration) => {
-    const user = authService.register(registration)
-    setCurrentUser(user)
-    setCurrentFirmId(null)
-    setActiveFirmId(null)
-    return user
-  }, [])
+  const register = useCallback(async (registration) => {
+    const session = await authService.register(registration)
+    applySession(session)
+    return session.user
+  }, [applySession])
 
-  const updateProfile = useCallback((profile) => {
+  const updateProfile = useCallback(async (profile) => {
     if (!currentUser?.id) throw new Error('You are not signed in')
-    const updated = authService.updateProfile(currentUser.id, profile)
+    const updated = await authService.updateProfile(currentUser.id, profile)
     setCurrentUser(updated)
+    setUserVersion((value) => value + 1)
     return updated
   }, [currentUser])
 
-  const updatePassword = useCallback((currentPassword, nextPassword) => {
+  const updatePassword = useCallback(async (currentPassword, nextPassword) => {
     if (!currentUser?.id) throw new Error('You are not signed in')
-    return authService.updatePassword(currentUser.id, currentPassword, nextPassword)
-  }, [currentUser])
+    await authService.updatePassword(currentUser.id, currentPassword, nextPassword)
+    clearSessionState()
+  }, [clearSessionState, currentUser])
 
-  const logout = useCallback(() => {
-    authService.logout()
-    setCurrentUser(null)
-    setCurrentFirmId(null)
-    setActiveFirmId(null)
-  }, [])
+  const logout = useCallback(async () => {
+    await authService.logout()
+    clearSessionState()
+  }, [clearSessionState])
 
   const selectFirm = useCallback((firmId) => {
     const nextFirmId = firmId ?? null
@@ -108,6 +142,7 @@ export function AppProvider({ children }) {
   const value = useMemo(
     () => ({
       currentUser,
+      authReady,
       isAuthenticated: Boolean(currentUser),
       login,
       register,
@@ -116,6 +151,7 @@ export function AppProvider({ children }) {
       logout,
       firms,
       accessibleFirms,
+      liveFirmAccess: sessionFirms !== null,
       currentFirm,
       currentFirmId,
       selectFirm,
@@ -123,9 +159,11 @@ export function AppProvider({ children }) {
       userVersion,
     }),
     [
+      authReady,
       currentUser,
       firms,
       accessibleFirms,
+      sessionFirms,
       currentFirm,
       currentFirmId,
       login,

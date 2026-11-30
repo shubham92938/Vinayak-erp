@@ -24,6 +24,11 @@ export default function UserMenu() {
   const name = currentUser?.name ?? 'User'
   const initials = getInitials(name)
 
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <Dropdown align="end" menuLabel="User menu" className="user-menu">
       <DropdownTrigger
@@ -51,7 +56,7 @@ export default function UserMenu() {
         <DropdownItem icon={<UserRound size={15} />} onSelect={() => navigate('/profile')}>My Profile</DropdownItem>
         <DropdownItem icon={<Settings size={15} />} onSelect={() => navigate('/settings/account')}>Account Settings</DropdownItem>
         <DropdownSeparator />
-        <DropdownItem danger icon={<LogOut size={15} />} onSelect={logout}>Logout</DropdownItem>
+        <DropdownItem danger icon={<LogOut size={15} />} onSelect={handleLogout}>Logout</DropdownItem>
       </DropdownMenu>
     </Dropdown>
   )

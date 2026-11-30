@@ -12,7 +12,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
-  const { isAuthenticated, login } = useAuth()
+  const { authReady, isAuthenticated, login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -32,7 +32,7 @@ export default function LoginPage() {
 
     setIsSubmitting(true)
     try {
-      login(email, password)
+      await login(email, password)
       toast.success('Signed in successfully')
       navigate('/home', { replace: true, state: { from: location.state?.from } })
     } catch (cause) {
@@ -105,8 +105,8 @@ export default function LoginPage() {
             </label>
 
             {error && <p className="login-form__error" role="alert">{error}</p>}
-            <button type="submit" className="login-submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Sign In'}
+            <button type="submit" className="login-submit" disabled={isSubmitting || !authReady}>
+              {!authReady ? 'Checking session…' : isSubmitting ? 'Signing in…' : 'Sign In'}
             </button>
             <div className="login-form__links">
               <button

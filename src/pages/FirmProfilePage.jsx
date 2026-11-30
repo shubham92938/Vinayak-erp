@@ -21,11 +21,12 @@ export default function FirmProfilePage() {
   const navigate = useNavigate()
   const { firmId } = useParams()
   const { currentUser } = useAuth()
-  useFirmContext()
+  const { currentFirm, liveFirmAccess } = useFirmContext()
   const toast = useToast()
   const [showEdit, setShowEdit] = useState(false)
-  const firm = getFirmById(firmId)
-  const canEdit = canEditFirm(currentUser, firmId)
+  const localFirm = getFirmById(firmId)
+  const firm = currentFirm?.id === firmId ? currentFirm : localFirm
+  const canEdit = Boolean(!liveFirmAccess && localFirm && canEditFirm(currentUser, firmId))
 
   if (!firm) return null
 
