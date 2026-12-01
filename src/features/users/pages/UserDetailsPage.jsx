@@ -27,17 +27,26 @@ export default function UserDetailsPage() {
   const [role, setRole] = useState(() => user?.role ?? 'viewer')
   const [isEditingRole, setIsEditingRole] = useState(false)
 
-  const handleSaveRole = () => {
+  const handleSaveRole = async () => {
     if (!user || !canEditUsers) return
-    const updated = saveUser(user.id, { ...user, role })
-    if (updated) toast.success('Role updated')
-    setIsEditingRole(false)
+    try {
+      const updated = await saveUser(user.id, { ...user, role })
+      if (updated) toast.success('Role updated')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not update the role')
+    } finally {
+      setIsEditingRole(false)
+    }
   }
 
-  const handleToggleStatus = () => {
+  const handleToggleStatus = async () => {
     if (!user || !canEditUsers) return
-    const updated = toggleUserStatus(user.id)
-    if (updated) toast.success(updated.status === 'active' ? 'User activated' : 'User deactivated')
+    try {
+      const updated = await toggleUserStatus(user.id)
+      if (updated) toast.success(updated.status === 'active' ? 'User activated' : 'User deactivated')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not update the user status')
+    }
   }
 
   return (

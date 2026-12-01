@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Button, Modal, useToast } from '../../../components/ui'
-import { useAuth } from '../../../context/hooks'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { FormActions, FormField, FormGrid, FormInput, FormSection, FormSelect } from '../../../components/forms'
-import { getManageableFirms, isSuperAdmin } from '../utils/userUtils'
+import { isSuperAdmin } from '../utils/userUtils'
 import { USER_ROLES, USER_STATUSES } from '../data/userDemoData'
 import { getDefaultAccessPolicy } from '../data/rolePermissions'
-import { getUsers } from '../services/userService'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[0-9][0-9\s()-]{7,19}$/
@@ -13,6 +12,7 @@ const PHONE_PATTERN = /^\+?[0-9][0-9\s()-]{7,19}$/
 export default function UserForm({ mode, user, onClose, onSubmit }) {
   const toast = useToast()
   const { currentUser } = useAuth()
+  const { accessibleFirms } = useFirmContext()
   const isCreating = mode === 'add'
   const isEditing = mode === 'edit' && Boolean(user)
 
@@ -23,14 +23,16 @@ export default function UserForm({ mode, user, onClose, onSubmit }) {
     firmId: user?.firmId ?? '',
     role: user?.role ?? 'viewer',
     status: user?.status ?? 'active',
+    password: '',
+    confirmPassword: '',
   }))
   const [errors, setErrors] = useState({})
   const [imagePreview, setImagePreview] = useState(user?.profileImage ?? '')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const firmOptions = getManageableFirms().map((firm) => ({
+  const firmOptions = accessibleFirms.map((firm) => ({
     value: firm.id,
-    label: `${firm.name} · ${firm.location}`,
+    label: `${firm.name} · ${firm.city ?? firm.location ?? ''}`,
   }))
   const roleOptions = USER_ROLES
     .filter((role) => currentUser?.role === 'super_admin' || role.id !== 'super_admin')
@@ -57,10 +59,6 @@ export default function UserForm({ mode, user, onClose, onSubmit }) {
       nextErrors.email = 'Enter a valid email address'
     }
 
-    if (getUsers().some((entry) => entry.email?.toLowerCase() === form.email.trim().toLowerCase() && entry.id !== user?.id)) {
-      nextErrors.email = 'Email is already in use'
-    }
-
     if (form.phone && !PHONE_PATTERN.test(form.phone)) {
       nextErrors.phone = 'Enter a valid phone number'
     }
@@ -71,6 +69,13 @@ export default function UserForm({ mode, user, onClose, onSubmit }) {
 
     if (!statusOptions.some((option) => option.value === form.status)) {
       nextErrors.status = 'Choose a status'
+    }
+
+    if (isCreating) {
+      if (!form.password) nextErrors.password = 'Password is required'
+      else if (form.password.length < 6) nextErrors.password = 'Password must be at least 6 characters'
+      if (!form.confirmPassword) nextErrors.confirmPassword = 'Confirm the password'
+      else if (form.password !== form.confirmPassword) nextErrors.confirmPassword = 'Passwords do not match'
     }
 
     setErrors(nextErrors)
@@ -98,17 +103,22 @@ export default function UserForm({ mode, user, onClose, onSubmit }) {
         firmId: form.firmId || null,
         role: form.role,
         status: form.status,
-        permissions: user?.permissions ?? getDefaultAccessPolicy(form.role).modules,
-        firmPermissions: user?.firmPermissions ?? getDefaultAccessPolicy(form.role).firmPermissions,
-        dataPermissions: user?.dataPermissions ?? getDefaultAccessPolicy(form.role).dataPermissions,
+        permissions: isCreating ? undefined : user?.permissions ?? getDefaultAccessPolicy(form.role).modules,
+        firmPermissions: isCreating ? undefined : user?.firmPermissions ?? getDefaultAccessPolicy(form.role).firmPermissions,
+        dataPermissions: isCreating ? undefined : user?.dataPermissions ?? getDefaultAccessPolicy(form.role).dataPermissions,
         createdAt: user?.createdAt ?? new Date().toISOString(),
         lastLogin: user?.lastLogin ?? null,
+        ...(isCreating ? { password: form.password } : {}),
       }
       await onSubmit(userData)
       onClose()
       toast.success(isCreating ? 'User created' : 'User updated')
-    } catch {
-      toast.error('Could not save user')
+    } catch (error) {
+      const fieldErrors = (error?.details ?? []).reduce((current, detail) => (
+        detail.field ? { ...current, [detail.field]: detail.message } : current
+      ), {})
+      if (Object.keys(fieldErrors).length > 0) setErrors((current) => ({ ...current, ...fieldErrors }))
+      toast.error(error?.message ?? 'Could not save user')
     } finally {
       setIsSubmitting(false)
     }
@@ -157,6 +167,16 @@ export default function UserForm({ mode, user, onClose, onSubmit }) {
             <FormField label="Status" error={errors.status} hint="Deactivated users cannot log in." required>
               <FormSelect value={form.status} onChange={updateField('status')} options={statusOptions} />
             </FormField>
+            {isCreating && (
+              <>
+                <FormField label="Initial Password" error={errors.password} hint="At least 6 characters." required>
+                  <FormInput type="password" value={form.password} onChange={updateField('password')} autoComplete="new-password" />
+                </FormField>
+                <FormField label="Confirm Password" error={errors.confirmPassword} required>
+                  <FormInput type="password" value={form.confirmPassword} onChange={updateField('confirmPassword')} autoComplete="new-password" />
+                </FormField>
+              </>
+            )}
           </FormGrid>
         </FormSection>
 

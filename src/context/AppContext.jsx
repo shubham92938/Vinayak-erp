@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as authService from '../core/authService'
+import * as firmService from '../core/firmService'
 import { getFirms, subscribeToFirms } from '../core/firmStore'
-import { getAccessibleFirms } from '../core/accessControl'
 import { setActiveFirmId } from '../core/firmContextStore'
 import { setAuthFailureHandler } from '../core/apiClient'
 import { AppContext } from './context'
@@ -22,6 +22,8 @@ export function AppProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
   const [authReady, setAuthReady] = useState(false)
   const [sessionFirms, setSessionFirms] = useState(null)
+  const [firmLoadError, setFirmLoadError] = useState(null)
+  const [firmLoading, setFirmLoading] = useState(false)
   const [currentFirmId, setCurrentFirmId] = useState(null)
   const [firms, setFirms] = useState(() => getFirms())
   const [firmVersion, setFirmVersion] = useState(0)
@@ -30,6 +32,7 @@ export function AppProvider({ children }) {
   const clearSessionState = useCallback(() => {
     setCurrentUser(null)
     setSessionFirms(null)
+    setFirmLoadError(null)
     setCurrentFirmId(null)
     setActiveFirmId(null)
   }, [])
@@ -54,17 +57,39 @@ export function AppProvider({ children }) {
   const applySession = useCallback((session) => {
     setCurrentUser(session.user)
     setSessionFirms(session.accessibleFirms ?? [])
+    setFirmLoadError(null)
     setCurrentFirmId(null)
     setActiveFirmId(null)
     setUserVersion((value) => value + 1)
+  }, [])
+
+  const refreshFirms = useCallback(async () => {
+    setFirmLoading(true)
+    try {
+      const liveFirms = await firmService.listFirms()
+      setSessionFirms(liveFirms)
+      setFirmLoadError(null)
+      setFirmVersion((value) => value + 1)
+      return liveFirms
+    } catch (error) {
+      // Login/refresh already includes firm summaries. Keep those visible when
+      // the optional full-firm request is unavailable, but expose the error so
+      // the page can explain why a newly created/updated record is delayed.
+      setFirmLoadError(error)
+      return null
+    } finally {
+      setFirmLoading(false)
+    }
   }, [])
 
   useEffect(() => {
     let isMounted = true
 
     authService.restoreSession()
-      .then((session) => {
-        if (isMounted) applySession(session)
+      .then(async (session) => {
+        if (!isMounted) return
+        applySession(session)
+        await refreshFirms()
       })
       .catch(() => {
         if (isMounted) clearSessionState()
@@ -76,14 +101,12 @@ export function AppProvider({ children }) {
     return () => {
       isMounted = false
     }
-  }, [applySession, clearSessionState])
+  }, [applySession, clearSessionState, refreshFirms])
 
   const accessibleFirms = useMemo(() => {
     if (!currentUser) return []
-    if (sessionFirms === null) return getAccessibleFirms(currentUser, firms)
-
     const localFirmsById = new Map(firms.map((firm) => [firm.id ?? firm.firmId, firm]))
-    return sessionFirms.map((firm) => mergeSessionFirm(firm, localFirmsById.get(firm.id)))
+    return (sessionFirms ?? []).map((firm) => mergeSessionFirm(firm, localFirmsById.get(firm.id)))
   }, [currentUser, firms, sessionFirms])
 
   const currentFirm = useMemo(
@@ -101,14 +124,16 @@ export function AppProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const session = await authService.authenticate(email, password)
     applySession(session)
+    await refreshFirms()
     return session.user
-  }, [applySession])
+  }, [applySession, refreshFirms])
 
   const register = useCallback(async (registration) => {
     const session = await authService.register(registration)
     applySession(session)
+    await refreshFirms()
     return session.user
-  }, [applySession])
+  }, [applySession, refreshFirms])
 
   const updateProfile = useCallback(async (profile) => {
     if (!currentUser?.id) throw new Error('You are not signed in')
@@ -128,6 +153,34 @@ export function AppProvider({ children }) {
     await authService.logout()
     clearSessionState()
   }, [clearSessionState])
+
+  const createFirmWithAdmin = useCallback(async (firmData, adminData) => {
+    const result = await firmService.createFirmWithAdmin(firmData, adminData)
+    setSessionFirms((current) => [
+      ...(current ?? []).filter((firm) => firm.id !== result.firm.id),
+      result.firm,
+    ])
+    setFirmLoadError(null)
+    setFirmVersion((value) => value + 1)
+    return result
+  }, [])
+
+  const updateFirm = useCallback(async (firmId, firmData) => {
+    const updated = await firmService.updateFirm(firmId, firmData)
+    setSessionFirms((current) => (current ?? []).map((firm) => (
+      firm.id === updated.id ? updated : firm
+    )))
+    setFirmLoadError(null)
+    setFirmVersion((value) => value + 1)
+    return updated
+  }, [])
+
+  const deleteFirm = useCallback(async (firmId) => {
+    await firmService.deleteFirm(firmId)
+    setSessionFirms((current) => (current ?? []).filter((firm) => firm.id !== firmId))
+    setFirmVersion((value) => value + 1)
+    return firmId
+  }, [])
 
   const selectFirm = useCallback((firmId) => {
     const nextFirmId = firmId ?? null
@@ -152,6 +205,11 @@ export function AppProvider({ children }) {
       firms,
       accessibleFirms,
       liveFirmAccess: sessionFirms !== null,
+      firmLoading,
+      firmLoadError,
+      createFirmWithAdmin,
+      updateFirm,
+      deleteFirm,
       currentFirm,
       currentFirmId,
       selectFirm,
@@ -164,6 +222,11 @@ export function AppProvider({ children }) {
       firms,
       accessibleFirms,
       sessionFirms,
+      firmLoading,
+      firmLoadError,
+      createFirmWithAdmin,
+      updateFirm,
+      deleteFirm,
       currentFirm,
       currentFirmId,
       login,

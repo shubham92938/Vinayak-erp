@@ -49,10 +49,14 @@ export default function UserPermissionMatrix({ user }) {
   const isScopeAllChecked = (moduleId) =>
     DATA_SCOPE_PERMISSIONS.every((permission) => dataPermissions[moduleId]?.[permission.id])
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!canEditPermissions) return
-    const saved = saveRolePermissions(user.id, permissions, { firmPermissions, dataPermissions, firmAccessIds })
-    if (saved) toast.success('Permissions saved')
+    try {
+      const saved = await saveRolePermissions(user.id, permissions, { firmPermissions, dataPermissions, firmAccessIds })
+      if (saved) toast.success('Permissions saved')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not save permissions')
+    }
   }
 
   const handleResetConfirm = () => {

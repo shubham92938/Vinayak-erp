@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Building2, CheckCircle2, Edit3, FileText, MapPin, Phone, Mail } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, Button, Card, CardBody, useToast } from '../components/ui'
-import { getFirmById, updateFirm } from '../core/firmStore'
+import { getFirmById } from '../core/firmStore'
+import { getFirm } from '../core/firmService'
 import { canEditFirm } from '../core/accessControl'
 import { useAuth, useFirmContext } from '../context/hooks'
 import FirmForm from './FirmForm'
@@ -21,20 +22,34 @@ export default function FirmProfilePage() {
   const navigate = useNavigate()
   const { firmId } = useParams()
   const { currentUser } = useAuth()
-  const { currentFirm, liveFirmAccess } = useFirmContext()
+  const { currentFirm, updateFirm } = useFirmContext()
   const toast = useToast()
   const [showEdit, setShowEdit] = useState(false)
+  const [detailFirm, setDetailFirm] = useState(null)
   const localFirm = getFirmById(firmId)
-  const firm = currentFirm?.id === firmId ? currentFirm : localFirm
-  const canEdit = Boolean(!liveFirmAccess && localFirm && canEditFirm(currentUser, firmId))
+  const firm = detailFirm ?? (currentFirm?.id === firmId ? currentFirm : localFirm)
+  const canEdit = Boolean(firm && canEditFirm(currentUser, firmId))
+
+  useEffect(() => {
+    if (!currentFirm || currentFirm.id !== firmId) return undefined
+    let isMounted = true
+    getFirm(firmId)
+      .then((loaded) => {
+        if (isMounted) setDetailFirm(loaded)
+      })
+      .catch(() => {
+        // The summary is still usable when the detail request is unavailable.
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [currentFirm, firmId])
 
   if (!firm) return null
 
-  const handleSave = (firmData) => {
-    // FirmForm validates and normalizes before this centralized update. All
-    // cards, profile views and existing label helpers read this same record.
-    const updated = updateFirm(firmId, firmData)
-    if (!updated) throw new Error('Firm could not be found')
+  const handleSave = async (firmData) => {
+    const updated = await updateFirm(firmId, firmData)
+    setDetailFirm(updated)
     toast.success('Firm details updated')
   }
 
