@@ -50,6 +50,7 @@ import SettingsPage from './features/settings/pages/SettingsPage'
 import TransactionsPage from './features/transactions/pages/TransactionsPage'
 import UserDetailsPage from './features/users/pages/UserDetailsPage'
 import UsersPage from './features/users/pages/UsersPage'
+import VendorsPage from './features/vendors/VendorsPage'
 import DesignSystemPage from './pages/DesignSystemPage'
 import FirmProfilePage from './pages/FirmProfilePage'
 import HomePage from './pages/HomePage'
@@ -83,9 +84,7 @@ const PAGE_ROUTES = [
   { path: 'sales', module: 'Sales', element: <SalesPage /> },
   { path: 'sales/new', module: 'Sales', element: <RecordedSalesOrderForm mode="sale" /> },
   { path: 'sales/:saleId', module: 'Sales', element: <SaleDetailsPage /> },
-  // Recording-compatible Sales routes. The query string selects the same
-  // create screen for the Sales and Sales Orders navigation entry points.
-  { path: 'orders/create', module: 'Sales', element: <RecordedSalesOrderForm mode="sale" /> },
+  { path: 'orders/create', module: 'Sales Orders', element: <RecordedSalesOrderForm mode="order" /> },
   { path: 'orders', module: 'Sales Orders', element: <SalesOrdersPage /> },
   { path: 'orders/details/:saleId/download', module: 'Sales', element: <SalePrintPage /> },
   { path: 'orders/details/:saleId', module: 'Sales', element: <SaleDetailsPage /> },
@@ -93,6 +92,7 @@ const PAGE_ROUTES = [
   { path: 'sales-orders/new', module: 'Sales Orders', element: <RecordedSalesOrderForm mode="order" /> },
   { path: 'sales-orders/:orderId', module: 'Sales Orders', element: <SalesOrderDetailsPage /> },
   { path: 'purchases', module: 'Purchases', element: <PurchasesPage /> },
+  { path: 'vendors', module: 'Vendors', element: <VendorsPage /> },
   { path: 'purchases/:purchaseId', module: 'Purchases', element: <PurchaseDetailsPage /> },
   { path: 'purchase-orders', module: 'Purchase Orders', element: <PurchaseOrdersPage /> },
   { path: 'purchase-orders/new', module: 'Purchase Orders', element: <RecordedPurchaseForm /> },
@@ -130,9 +130,11 @@ const EXPLICIT_ROUTE_IDS = new Set([
   'sales-orders',
 ])
 
+const PAGE_ROUTE_PATHS = new Set(PAGE_ROUTES.map((route) => `/${route.path}`))
+
 const PLACEHOLDER_ROUTES = NAV_ROUTES.filter(
-  (route) => !EXPLICIT_ROUTE_IDS.has(route.id),
-).map((route) => ({ path: route.to.replace(/^\//, ''), module: route.label }))
+  (route) => !EXPLICIT_ROUTE_IDS.has(route.id) && !PAGE_ROUTE_PATHS.has(route.to),
+).map((route) => ({ path: route.to.replace(/^\//, ''), module: route.module ?? route.label }))
 
 function guardedElement(route) {
   if (!route.module) return route.element
@@ -149,6 +151,10 @@ function renderWorkspacePages() {
       {PLACEHOLDER_ROUTES.map((route) => (
         <Route key={`placeholder-${route.path}`} path={route.path} element={guardedElement({ ...route, element: <PlaceholderPage /> })} />
       ))}
+      <Route path="profile" element={<SettingsPage />} />
+      <Route path="settings/account" element={<SettingsPage />} />
+      <Route path="settings/profile" element={<SettingsPage />} />
+      <Route path="search" element={<SearchPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </>
   )

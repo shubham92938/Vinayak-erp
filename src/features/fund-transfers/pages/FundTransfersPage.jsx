@@ -1,156 +1,44 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../../../context/hooks'
+import { useCallback, useState } from 'react'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
+import { loadResource } from '../../../core/firmResources'
+import { createFundTransferRemote, listFundTransfersRemote } from '../../../core/api/financeApi'
+import useFirmQuery from '../../../hooks/useFirmQuery'
+import useFirmResource from '../../../hooks/useFirmResource'
 import { Button, Card, CardBody, Select, useToast } from '../../../components/ui'
-import { FormActions, FormField } from '../../../components/forms'
+import { FormActions, FormField, FormGrid, FormInput, FormSection } from '../../../components/forms'
 import { DataTable } from '../../../components/data-table'
-import { getAccounts, getTransactions, formatMoney, formatDate } from '../../../core/store'
-import { recordFundTransfer } from '../../../core/financeStore'
 import '../styles/fundTransfers.css'
 
 export default function FundTransfersPage() {
   const toast = useToast()
-  const navigate = useNavigate()
   const { currentUser } = useAuth()
+  const { currentFirmId } = useFirmContext()
   const canTransfer = hasModulePermission(currentUser, 'Fund Transfers', 'create')
-
-  return (
-    <div className="fund-transfers-page">
-      <TransferForm toast={toast} navigate={navigate} canTransfer={canTransfer} />
-      <TransfersTable />
-    </div>
-  )
-}
-
-function TransferForm({ toast, canTransfer }) {
-  const [fromAccountId, setFromAccountId] = useState('')
-  const [toAccountId, setToAccountId] = useState('')
-  const [amount, setAmount] = useState('')
-  const [notes, setNotes] = useState('')
-  const [errors, setErrors] = useState({})
-
-  const accounts = getAccounts()
-
-  const accountName = (accountId) => accounts.find((account) => account.id === accountId)?.name ?? ''
-
-  const validate = () => {
-    const nextErrors = {}
-    if (!fromAccountId) nextErrors.fromAccountId = 'Select a source account'
-    if (!toAccountId) nextErrors.toAccountId = 'Select a destination account'
-    if (fromAccountId === toAccountId) nextErrors.toAccountId = 'Transfer must be between different accounts'
-    if (!amount || Number(amount) <= 0) nextErrors.amount = 'Enter an amount greater than 0'
-    setErrors(nextErrors)
-    return Object.keys(nextErrors).length === 0
+  const { items: accounts } = useFirmResource('accounts')
+  const fetchTransfers = useCallback((firmId) => listFundTransfersRemote(firmId, {}), [])
+  const { data: transfers = [], loading, error, refresh } = useFirmQuery(fetchTransfers, [], { initialData: [] })
+  const [form, setForm] = useState({ fromAccountId: '', toAccountId: '', amount: '', transferDate: new Date().toISOString().slice(0, 10), notes: '' })
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
+  const submit = async (event) => {
+    event.preventDefault(); setFormError('')
+    if (!canTransfer || !currentFirmId || saving) return
+    if (!form.fromAccountId || !form.toAccountId || form.fromAccountId === form.toAccountId || Number(form.amount) <= 0) { setFormError('Select two different accounts and enter a positive amount.'); return }
+    setSaving(true)
+    try { await createFundTransferRemote(currentFirmId, { ...form, amount: Number(form.amount), transferDate: `${form.transferDate}T00:00:00.000Z` }); await Promise.all([refresh(), loadResource('accounts', { force: true }).catch(() => undefined)]); toast.success('Fund transfer recorded'); setForm((current) => ({ ...current, amount: '', notes: '' })) } catch (cause) { setFormError(errorMessage(cause, 'Could not complete transfer')) } finally { setSaving(false) }
   }
-
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    if (!canTransfer) return
-    if (!validate()) {
-      toast.error('Please complete the required fields')
-      return
-    }
-
-    const from = accounts.find((account) => account.id === fromAccountId)
-    const amountNumber = Number(amount)
-    if (from && amountNumber > from.balance) {
-      toast.error(`Insufficient funds. Available: ₹${formatMoney(from.balance)}`)
-      return
-    }
-
-    try {
-      recordFundTransfer({ fromAccountId, toAccountId, amount: amountNumber, notes })
-      toast.success(`₹${formatMoney(amountNumber)} transferred to ${accountName(toAccountId)}`)
-      setAmount('')
-      setNotes('')
-    } catch (error) {
-      toast.error(error.message ?? 'Could not complete transfer')
-    }
-  }
-
-  return (
-    <Card className="fund-transfers-card">
-      <CardBody>
-        <h3 className="fund-transfers-title">New Fund Transfer</h3>
-        <form className="fund-transfers-form" onSubmit={handleSubmit} noValidate>
-          <div className="fund-transfers-grid">
-            <FormField label="From Account" error={errors.fromAccountId} required>
-              <Select
-                value={fromAccountId}
-                onChange={(event) => setFromAccountId(event.target.value)}
-                options={accounts.map((account) => ({ value: account.id, label: `${account.name} — ₹${formatMoney(account.balance)}` }))}
-                placeholder="Select source account"
-              />
-            </FormField>
-            <FormField label="To Account" error={errors.toAccountId} required>
-              <Select
-                value={toAccountId}
-                onChange={(event) => setToAccountId(event.target.value)}
-                options={accounts.map((account) => ({ value: account.id, label: `${account.name} — ₹${formatMoney(account.balance)}` }))}
-                placeholder="Select destination account"
-              />
-            </FormField>
-            <FormField label="Amount" error={errors.amount} required>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                className="fund-transfers-amount"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="0.00"
-                aria-label="Transfer amount"
-              />
-            </FormField>
-            <FormField label="Notes (optional)" optional>
-              <input
-                type="text"
-                className="fund-transfers-notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="eg. salary transfer, cash withdrawal"
-                aria-label="Transfer notes"
-              />
-            </FormField>
-          </div>
-          {fromAccountId && toAccountId && fromAccountId !== toAccountId && (
-            <p className="fund-transfers-hint">
-              Available in {accountName(fromAccountId) || 'source'}: ₹{formatMoney(accounts.find((a) => a.id === fromAccountId)?.balance ?? 0)}
-            </p>
-          )}
-          <FormActions>
-            <Button type="submit" variant="primary" disabled={!canTransfer}>Transfer Fund</Button>
-          </FormActions>
-        </form>
-      </CardBody>
-    </Card>
-  )
-}
-
-function TransfersTable() {
+  const name = (id) => accounts.find((account) => account.id === id)?.name ?? id ?? '—'
   const columns = [
-    { id: 'date', header: 'Date', accessor: 'date', width: '110px', cell: (row) => <span className="fund-transfers-date">{formatDate(row.date)}</span> },
-    { id: 'id', header: 'Transaction', accessor: 'id', width: '110px' },
-    { id: 'description', header: 'Description', accessor: 'description', minWidth: '220px' },
-    { id: 'fromAccount', header: 'From', accessor: 'accountId', width: '150px' },
-    { id: 'amount', header: 'Amount', accessor: 'amount', width: '120px', align: 'right', cell: (row) => <span className="fund-transfers-money">{formatMoney(row.amount)}</span> },
+    { id: 'date', header: 'Date', accessor: 'date', width: '110px', cell: (row) => row.date ? new Date(row.date).toLocaleDateString('en-IN') : '—' },
+    { id: 'number', header: 'Transaction', accessor: 'number', width: '130px' },
+    { id: 'from', header: 'From', accessor: (row) => name(row.fromAccountId), width: '180px' },
+    { id: 'to', header: 'To', accessor: (row) => name(row.toAccountId), width: '180px' },
+    { id: 'amount', header: 'Amount', accessor: 'amount', align: 'right', cell: (row) => money(row.amount) },
+    { id: 'notes', header: 'Notes', accessor: 'notes', minWidth: '200px' },
   ]
-
-  const rows = getTransactions()
-    .filter((txn) => txn.type === 'transfer')
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-
-  return (
-    <Card className="fund-transfers-history">
-      <CardBody>
-        <h3 className="fund-transfers-title">Transfer History</h3>
-        {rows.length === 0 ? (
-          <p className="fund-transfers-empty">No transfers recorded yet.</p>
-        ) : (
-          <DataTable data={rows} columns={columns} getRowId={(txn) => txn.id} minWidth={600} />
-        )}
-      </CardBody>
-    </Card>
-  )
+  return <div className="fund-transfers-page"><Card className="fund-transfers-card"><CardBody><h3 className="fund-transfers-title">New Fund Transfer</h3><form onSubmit={submit} noValidate><FormSection><FormGrid><FormField label="From Account" required><Select value={form.fromAccountId} onChange={(event) => update('fromAccountId', event.target.value)} options={[{ value: '', label: 'Select source account' }, ...accounts.map((account) => ({ value: account.id, label: account.name }))]} disabled={saving} /></FormField><FormField label="To Account" required><Select value={form.toAccountId} onChange={(event) => update('toAccountId', event.target.value)} options={[{ value: '', label: 'Select destination account' }, ...accounts.map((account) => ({ value: account.id, label: account.name }))]} disabled={saving} /></FormField><FormField label="Amount" required><FormInput type="number" min="0.01" step="0.01" value={form.amount} onChange={(event) => update('amount', event.target.value)} disabled={saving} /></FormField><FormField label="Transfer Date"><FormInput type="date" value={form.transferDate} onChange={(event) => update('transferDate', event.target.value)} disabled={saving} /></FormField><FormField label="Notes"><FormInput value={form.notes} onChange={(event) => update('notes', event.target.value)} disabled={saving} /></FormField></FormGrid>{formError && <p className="form-error" role="alert">{formError}</p>}<FormActions><Button type="submit" disabled={!canTransfer || saving}>{saving ? 'Saving…' : 'Transfer Fund'}</Button></FormActions></FormSection></form></CardBody></Card><Card className="fund-transfers-history"><CardBody><div className="fund-transfers-title-row"><h3 className="fund-transfers-title">Transfer History</h3><Button variant="secondary" onClick={refresh} disabled={loading}>Refresh</Button></div>{error && <p role="alert">{errorMessage(error)}</p>}<DataTable data={transfers} columns={columns} getRowId={(row) => row.id} loading={loading} minWidth={800} /></CardBody></Card></div>
 }
+function money(value) { return `₹${Number(value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}` }

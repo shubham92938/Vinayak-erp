@@ -175,6 +175,16 @@ export function AppProvider({ children }) {
     return updated
   }, [])
 
+  const patchFirm = useCallback(async (firmId, partial) => {
+    const updated = await firmService.patchFirm(firmId, partial)
+    setSessionFirms((current) => (current ?? []).map((firm) => (
+      firm.id === updated.id ? updated : firm
+    )))
+    setFirmLoadError(null)
+    setFirmVersion((value) => value + 1)
+    return updated
+  }, [])
+
   const deleteFirm = useCallback(async (firmId) => {
     await firmService.deleteFirm(firmId)
     setSessionFirms((current) => (current ?? []).filter((firm) => firm.id !== firmId))
@@ -209,6 +219,7 @@ export function AppProvider({ children }) {
       firmLoadError,
       createFirmWithAdmin,
       updateFirm,
+      patchFirm,
       deleteFirm,
       currentFirm,
       currentFirmId,
@@ -226,6 +237,7 @@ export function AppProvider({ children }) {
       firmLoadError,
       createFirmWithAdmin,
       updateFirm,
+      patchFirm,
       deleteFirm,
       currentFirm,
       currentFirmId,

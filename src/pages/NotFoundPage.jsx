@@ -1,9 +1,14 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Compass } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../config/navigation'
+import { useFirmContext } from '../context/hooks'
 import './PlaceholderPage.css'
 import './NotFoundPage.css'
 
 export default function NotFoundPage() {
+  const { currentFirmId } = useFirmContext()
+  const dashboardPath = getWorkspaceRoutePath(currentFirmId, '/dashboard')
+
   return (
     <div className="page not-found">
       <div className="not-found__panel">
@@ -20,7 +25,7 @@ export default function NotFoundPage() {
 
         <div className="not-found__actions">
           <Link
-            to="/dashboard"
+            to={dashboardPath}
             className="ui-button ui-button--primary ui-button--md"
           >
             <ArrowLeft size={15} aria-hidden="true" />

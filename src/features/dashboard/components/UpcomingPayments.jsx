@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarClock } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import {
   Badge,
   Card,
@@ -13,6 +15,9 @@ import DashboardEmptyState from './DashboardEmptyState'
 import './DashboardPanels.css'
 
 export default function UpcomingPayments({ payments = [] }) {
+  const { currentFirmId } = useFirmContext()
+  const transactionsPath = getWorkspaceRoutePath(currentFirmId, '/transactions')
+
   return (
     <Card className="dash-panel-card">
       <CardHeader
@@ -102,7 +107,7 @@ export default function UpcomingPayments({ payments = [] }) {
 
       <CardFooter className="dash-panel-footer">
         <span className="dash-panel-note">Scheduled by due date</span>
-        <Link to="/transactions" className="dash-panel-link">
+        <Link to={transactionsPath} className="dash-panel-link">
           View transactions
           <ArrowRight size={14} aria-hidden="true" />
         </Link>

@@ -35,6 +35,7 @@ export default function UserTable({
   canEdit = true,
   canDelete = true,
   canExport = true,
+  firms = [],
   canEditUser = () => canEdit,
   canDeleteUser = () => canDelete,
 }) {
@@ -68,7 +69,7 @@ export default function UserTable({
       {
         id: 'firm',
         header: 'Firm',
-        accessor: (user) => getFirmLabel(user.firmId),
+        accessor: (user) => getFirmLabel(user.firmId, firms),
         width: '180px',
       },
       {
@@ -126,7 +127,7 @@ export default function UserTable({
         ),
       },
     ],
-    [onRowView, onRowEdit, onRowChangeRole, onRowActivate, onRowDeactivate, onUserDelete, canEditUser, canDeleteUser],
+    [onRowView, onRowEdit, onRowChangeRole, onRowActivate, onRowDeactivate, onUserDelete, canEditUser, canDeleteUser, firms],
   )
 
   return (

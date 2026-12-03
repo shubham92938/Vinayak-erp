@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getPurchaseOrders as getLocalPurchaseOrders } from '../../../core/purchaseOrderStore'
+import { useCallback, useMemo } from 'react'
 import { useFirmContext } from '../../../context/hooks'
+import { loadResource } from '../../../core/firmResources'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 import {
   cancelPurchaseOrderRemote,
   confirmPurchaseOrderRemote,
@@ -10,40 +11,8 @@ import {
 
 export default function usePurchaseOrders(filters = {}) {
   const { currentFirmId } = useFirmContext()
-  const [snapshot, setSnapshot] = useState(() => currentFirmId ? [] : getLocalPurchaseOrders(filters))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
-  const [error, setError] = useState(null)
-  const [version, setVersion] = useState(0)
-
-  const refresh = useCallback(async () => {
-    if (!currentFirmId) {
-      const localOrders = getLocalPurchaseOrders(filters)
-      setSnapshot(localOrders)
-      setLoading(false)
-      setError(null)
-      return localOrders
-    }
-
-    setLoading(true)
-    try {
-      const orders = await listPurchaseOrdersRemote(currentFirmId)
-      setSnapshot(orders)
-      setError(null)
-      return orders
-    } catch (cause) {
-      setSnapshot([])
-      setError(cause)
-      return []
-    } finally {
-      setLoading(false)
-    }
-  }, [currentFirmId, filters])
-
-  useEffect(() => {
-    // Synchronize the purchase-order list with the active firm/API.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh()
-  }, [refresh, version])
+  const fetchOrders = useCallback((firmId) => listPurchaseOrdersRemote(firmId, filters), [filters])
+  const { data: snapshot = [], loading, error, refresh, setData } = useFirmQuery(fetchOrders, [filters], { initialData: [] })
 
   const orders = useMemo(() => {
     const query = String(filters.search ?? '').trim().toLowerCase()
@@ -54,32 +23,24 @@ export default function usePurchaseOrders(filters = {}) {
     })
   }, [filters, snapshot])
 
-  const updateRemoteOrder = useCallback((orderId, operation) => {
+  const updateOrder = useCallback((orderId, action) => {
     if (!currentFirmId) return null
-    return operation(currentFirmId, orderId).then((updated) => {
-      setSnapshot((current) => current.map((order) => order.id === orderId ? updated : order))
+    return action(currentFirmId, orderId).then((updated) => {
+      setData((current) => current.map((order) => order.id === orderId ? updated : order))
       return updated
     })
-  }, [currentFirmId])
+  }, [currentFirmId, setData])
 
-  const confirm = useCallback((orderId) => updateRemoteOrder(orderId, confirmPurchaseOrderRemote), [updateRemoteOrder])
-  const cancel = useCallback((orderId) => updateRemoteOrder(orderId, cancelPurchaseOrderRemote), [updateRemoteOrder])
+  const confirm = useCallback((orderId) => updateOrder(orderId, confirmPurchaseOrderRemote), [updateOrder])
+  const cancel = useCallback((orderId) => updateOrder(orderId, cancelPurchaseOrderRemote), [updateOrder])
   const receive = useCallback((orderId, items, notes = '') => {
     if (!currentFirmId) return null
     return receivePurchaseOrderRemote(currentFirmId, orderId, items, notes).then((updated) => {
-      setSnapshot((current) => current.map((order) => order.id === orderId ? updated : order))
+      setData((current) => current.map((order) => order.id === orderId ? updated : order))
+      void loadResource('products', { force: true }).catch(() => undefined)
       return updated
     })
-  }, [currentFirmId])
+  }, [currentFirmId, setData])
 
-  return {
-    orders,
-    allOrders: snapshot,
-    loading,
-    error,
-    refresh: () => setVersion((value) => value + 1),
-    confirm,
-    cancel,
-    receive,
-  }
+  return { orders, allOrders: snapshot, loading, error, refresh, confirm, cancel, receive }
 }

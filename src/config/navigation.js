@@ -11,6 +11,7 @@ import {
   Settings,
   Tags,
   UserRound,
+  Truck,
 } from 'lucide-react'
 
 // Keep every implemented module discoverable from the workspace navigation.
@@ -86,6 +87,7 @@ export const NAV_SECTIONS = [
       children: [
         { id: 'purchases', label: 'Purchases', to: '/purchases', icon: ShoppingBag, module: 'Purchases' },
         { id: 'purchase-orders', label: 'Purchase Orders', to: '/purchase-orders', icon: FileText, module: 'Purchase Orders' },
+        { id: 'vendors', label: 'Vendors', to: '/vendors', icon: Truck, module: 'Vendors' },
       ],
     }],
   },

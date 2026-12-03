@@ -1,12 +1,13 @@
 import axios from 'axios'
 
 const configuredApiUrl = String(import.meta.env.VITE_API_URL ?? '').trim()
-// Development keeps the local backend convenience default. In production we
-// never point a deployed build at localhost: use the configured Render/API
-// origin, or same-origin /api/v1 when the hosting layer proxies the backend.
-const sameOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-const apiOrigin = (configuredApiUrl || (import.meta.env.PROD ? sameOrigin : 'http://localhost:5000')).replace(/\/+$/, '')
-const apiBaseUrl = apiOrigin.endsWith('/api/v1') ? apiOrigin : `${apiOrigin}/api/v1`
+// Keep browser requests same-origin when no explicit API origin is configured.
+// Vite/hosting can proxy /api/v1 to the backend without exposing a loopback
+// address to the browser preview.
+const apiOrigin = configuredApiUrl.replace(/\/+$/, '')
+const apiBaseUrl = apiOrigin
+  ? (apiOrigin.endsWith('/api/v1') ? apiOrigin : `${apiOrigin}/api/v1`)
+  : '/api/v1'
 
 let accessToken = null
 let refreshPromise = null

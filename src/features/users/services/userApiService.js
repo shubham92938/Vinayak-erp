@@ -45,7 +45,8 @@ function normalizeRecord(rawUser) {
 
 export async function listFirmUsers(firmId) {
   const result = await apiGet(`/firms/${encode(firmId)}/users`)
-  return (Array.isArray(result.data) ? result.data : []).map(normalizeRecord)
+  const rows = Array.isArray(result.data) ? result.data : result.data?.items
+  return (Array.isArray(rows) ? rows : []).map(normalizeRecord)
 }
 
 export async function createFirmUser(firmId, userData) {

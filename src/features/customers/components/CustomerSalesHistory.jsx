@@ -1,48 +1,22 @@
-import { useEffect, useState } from 'react'
-import { formatMoney, formatDate } from '../utils/customerUtils'
-import { getSales } from '../../../core/salesStore'
-import { listSalesRemote } from '../../sales/services/saleApiService'
+import { useCallback } from 'react'
 import { useFirmContext } from '../../../context/hooks'
+import useFirmQuery from '../../../hooks/useFirmQuery'
+import { listSalesRemote } from '../../sales/services/saleApiService'
+import { formatDate, formatMoney } from '../utils/customerUtils'
+import { errorMessage } from '../../../core/api/firmApi'
 
 export default function CustomerSalesHistory({ customerId, title = 'Sales History', emptyLabel = 'No sales recorded for this customer yet.' }) {
   const { currentFirmId } = useFirmContext()
-  const [sales, setSales] = useState(() => currentFirmId ? [] : getSales().filter((sale) => sale.customerId === customerId))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
+  const fetchSales = useCallback((firmId) => listSalesRemote(firmId, { customerId }), [customerId])
+  const { data: sales = [], loading, error } = useFirmQuery(fetchSales, [customerId], { initialData: [] })
+  const orderedSales = [...sales]
+    .filter((sale) => sale.customerId === customerId)
+    .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime())
 
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep the no-firm compatibility view backed by the local store.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSales(getSales().filter((sale) => sale.customerId === customerId))
-      setLoading(false)
-      return () => { active = false }
-    }
-
-    setLoading(true)
-    listSalesRemote(currentFirmId, { customerId })
-      .then((records) => {
-        if (active) setSales(records.filter((sale) => sale.customerId === customerId))
-      })
-      .catch(() => {
-        if (active) setSales([])
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => { active = false }
-  }, [currentFirmId, customerId])
-
-  const orderedSales = [...sales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-
-  if (loading) return <p className="customers-empty">Loading sales history…</p>
+  if (loading || !currentFirmId) return <p className="customers-empty">Loading sales history…</p>
+  if (error) return <p className="customers-empty">Unable to load sales history: {errorMessage(error)}</p>
   if (orderedSales.length === 0) {
-    return (
-      <section className="customers-history">
-        <h3 className="customers-history__title">{title}</h3>
-        <p className="customers-empty">{emptyLabel}</p>
-      </section>
-    )
+    return <section className="customers-history"><h3 className="customers-history__title">{title}</h3><p className="customers-empty">{emptyLabel}</p></section>
   }
 
   return (

@@ -1,45 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { formatDate, formatMoney } from '../utils/customerUtils'
-import { getPaymentsIn } from '../../../core/financeStore'
-import { listPaymentsInRemote } from '../../payment-in/services/paymentApiService'
+import { listPaymentsInRemote } from '../../../core/api/financeApi'
+import { errorMessage } from '../../../core/api/firmApi'
 import { useFirmContext } from '../../../context/hooks'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 
 export default function CustomerPaymentHistory({ customerId }) {
   const { currentFirmId } = useFirmContext()
-  const [payments, setPayments] = useState(() => currentFirmId ? [] : getPaymentsIn().filter((payment) => payment.customerId === customerId))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
+  const fetchPayments = useCallback((firmId) => listPaymentsInRemote(firmId, { customerId }), [customerId])
+  const { data: payments = [], loading, error } = useFirmQuery(fetchPayments, [customerId], { initialData: [] })
+  const orderedPayments = [...payments]
+    .filter((payment) => payment.customerId === customerId)
+    .sort((left, right) => new Date(right.date ?? right.paymentDate).getTime() - new Date(left.date ?? left.paymentDate).getTime())
 
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep the no-firm compatibility view backed by the local store.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPayments(getPaymentsIn().filter((payment) => payment.customerId === customerId))
-      setLoading(false)
-      return () => { active = false }
-    }
-
-    setLoading(true)
-    listPaymentsInRemote(currentFirmId, { customerId })
-      .then((records) => {
-        if (active) setPayments(records.filter((payment) => payment.customerId === customerId))
-      })
-      .catch(() => {
-        if (active) setPayments([])
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => { active = false }
-  }, [currentFirmId, customerId])
-
-  const orderedPayments = [...payments].sort((a, b) => new Date(b.date ?? b.paymentDate).getTime() - new Date(a.date ?? a.paymentDate).getTime())
-
-  if (loading) return <p className="customers-empty">Loading payment history…</p>
+  if (loading || !currentFirmId) return <p className="customers-empty">Loading payment history…</p>
+  if (error) return <p className="customers-empty">Unable to load payment history: {errorMessage(error)}</p>
   if (orderedPayments.length === 0) return <p className="customers-empty">No payment history for this customer yet.</p>
 
   const total = orderedPayments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
-
   return (
     <div className="customers-payment-history">
       <div className="customers-payment-total">Total payments: {formatMoney(total)}</div>

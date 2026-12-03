@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ClipboardList } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import {
   Badge,
   Card,
@@ -14,6 +16,9 @@ import DashboardEmptyState from './DashboardEmptyState'
 import './DashboardPanels.css'
 
 export default function PendingOrders({ orders = [] }) {
+  const { currentFirmId } = useFirmContext()
+  const ordersPath = getWorkspaceRoutePath(currentFirmId, '/orders')
+
   return (
     <Card className="dash-panel-card">
       <CardHeader
@@ -96,7 +101,7 @@ export default function PendingOrders({ orders = [] }) {
 
       <CardFooter className="dash-panel-footer">
         <span className="dash-panel-note">Sales order pipeline</span>
-        <Link to="/orders" className="dash-panel-link">
+        <Link to={ordersPath} className="dash-panel-link">
           View sales orders
           <ArrowRight size={14} aria-hidden="true" />
         </Link>

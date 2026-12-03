@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, CircleAlert, ShieldCheck } from 'lucide-react'
-import { useAuth } from '../../../context/hooks'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { canAccessRecord, hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
 import { Button, ConfirmDialog, Loader, Modal, Select, useToast } from '../../../components/ui'
 import UserTable from '../components/UserTable'
 import UserForm from '../components/UserForm'
@@ -20,6 +22,7 @@ export default function UsersPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const { currentUser } = useAuth()
+  const { accessibleFirms, currentFirmId } = useFirmContext()
   const {
     users,
     filters,
@@ -157,13 +160,13 @@ export default function UsersPage() {
       </header>
 
       {loading && <Loader fullPage label="Loading users" showLabel />}
-      {error && <p className="login-form__error" role="alert">{error.message}</p>}
+      {error && <p className="login-form__error" role="alert">{errorMessage(error)}</p>}
       <UserTable
         users={users}
         filters={filters}
         onFiltersChange={setFilters}
         onClearFilters={clearFilters}
-        onRowView={(id) => navigate(`/users/${id}`)}
+        onRowView={(id) => navigate(getWorkspaceRoutePath(currentFirmId, `/users/${id}`))}
         onRowEdit={(id) => setFormState({ mode: 'edit', id })}
         onRowChangeRole={(id) => {
           const user = users.find((current) => current.id === id)
@@ -187,6 +190,7 @@ export default function UsersPage() {
         canEdit={canEditUsers}
         canDelete={canDeleteUsers}
         canExport={canExportUsers}
+        firms={accessibleFirms}
         canEditUser={canEditUser}
         canDeleteUser={canDeleteUser}
       />

@@ -30,6 +30,6 @@ export const CUSTOMER_TYPES = [
 
 export const CUSTOMER_STATUSES = [
   { value: 'all', label: 'All statuses' },
-  { value: 'Active', label: 'Active' },
-  { value: 'Inactive', label: 'Inactive' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
 ]

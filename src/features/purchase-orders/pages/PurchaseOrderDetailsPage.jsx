@@ -1,14 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
+import { loadResource } from '../../../core/firmResources'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 import { Badge, Button, Card, CardBody, useToast } from '../../../components/ui'
-import {
-  cancelPurchaseOrder as cancelLocalPurchaseOrder,
-  confirmPurchaseOrder as confirmLocalPurchaseOrder,
-  getPurchaseOrderById,
-  orderStock as receiveLocalPurchaseOrder,
-} from '../../../core/purchaseOrderStore'
 import {
   cancelPurchaseOrderRemote,
   confirmPurchaseOrderRemote,
@@ -25,47 +22,16 @@ export default function PurchaseOrderDetailsPage() {
   const toast = useToast()
   const { currentUser } = useAuth()
   const { currentFirmId } = useFirmContext()
-  const canApprove = hasModulePermission(currentUser, 'Purchase Orders', 'approve') || hasModulePermission(currentUser, 'Purchase Orders', 'edit')
+  const canApprove = hasModulePermission(currentUser, 'Purchase Orders', 'edit')
   const canEdit = hasModulePermission(currentUser, 'Purchase Orders', 'edit')
   const [tab, setTab] = useState('Overview')
-  const [order, setOrder] = useState(() => currentFirmId ? null : getPurchaseOrderById(orderId))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
-  const [error, setError] = useState(null)
+  const fetchOrder = useCallback((firmId) => getPurchaseOrderRemote(firmId, orderId), [orderId])
+  const { data: order, loading, error, setData: setOrder } = useFirmQuery(fetchOrder, [orderId], { initialData: null })
   const [saving, setSaving] = useState(false)
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
     ? `/firms/${currentFirmId}/workspace`
     : ''
 
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep legacy/demo routes backed by the local purchase-order store.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOrder(getPurchaseOrderById(orderId))
-      setLoading(false)
-      return () => { active = false }
-    }
-
-    setLoading(true)
-    getPurchaseOrderRemote(currentFirmId, orderId)
-      .then((record) => {
-        if (active) {
-          setOrder(record)
-          setError(null)
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setOrder(null)
-          setError(cause)
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => { active = false }
-  }, [currentFirmId, orderId])
 
   const goBack = () => navigate(`${routePrefix}/purchase-orders`)
 
@@ -77,7 +43,7 @@ export default function PurchaseOrderDetailsPage() {
     return (
       <div className="purchase-orders-page">
         <h1>Purchase order not found</h1>
-        <p className="purchase-orders-load-error">{error?.message ?? 'The selected purchase order is not available in the current firm.'}</p>
+        <p className="purchase-orders-load-error">{errorMessage(error, 'The selected purchase order is not available in the current firm.')}</p>
         <Button variant="secondary" onClick={goBack}>Back to Purchase Orders</Button>
       </div>
     )
@@ -91,14 +57,12 @@ export default function PurchaseOrderDetailsPage() {
     if (!canApprove || saving || order.status !== 'Draft') return
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await confirmPurchaseOrderRemote(currentFirmId, order.id)
-        : confirmLocalPurchaseOrder(order.id)
-      if (!updated && currentFirmId) throw new Error('Could not approve purchase order')
-      setOrder(updated ?? getPurchaseOrderById(order.id))
+      if (!currentFirmId) throw new Error('Select a firm before approving the order')
+      const updated = await confirmPurchaseOrderRemote(currentFirmId, order.id)
+      setOrder(updated)
       toast.success('Purchase order approved')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not approve purchase order')
+      toast.error(errorMessage(cause, 'Could not approve purchase order'))
     } finally {
       setSaving(false)
     }
@@ -112,14 +76,13 @@ export default function PurchaseOrderDetailsPage() {
     }
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await receivePurchaseOrderRemote(currentFirmId, order.id, pendingItems)
-        : receiveLocalPurchaseOrder(order.id, order.items)
-      if (!updated && currentFirmId) throw new Error('Could not record receipt')
-      setOrder(updated ?? getPurchaseOrderById(order.id))
+      if (!currentFirmId) throw new Error('Select a firm before recording receipt')
+      const updated = await receivePurchaseOrderRemote(currentFirmId, order.id, pendingItems)
+      setOrder(updated)
+      void loadResource('products', { force: true }).catch(() => undefined)
       toast.success('Goods received. Stock updated.')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not record receipt')
+      toast.error(errorMessage(cause, 'Could not record receipt'))
     } finally {
       setSaving(false)
     }
@@ -129,14 +92,12 @@ export default function PurchaseOrderDetailsPage() {
     if (!canEdit || saving || ['Received', 'Fulfilled', 'Cancelled'].includes(order.status) || receivedQty > 0) return
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await cancelPurchaseOrderRemote(currentFirmId, order.id)
-        : cancelLocalPurchaseOrder(order.id)
-      if (!updated && currentFirmId) throw new Error('Could not cancel purchase order')
-      setOrder(updated ?? getPurchaseOrderById(order.id))
+      if (!currentFirmId) throw new Error('Select a firm before cancelling the order')
+      const updated = await cancelPurchaseOrderRemote(currentFirmId, order.id)
+      setOrder(updated)
       toast.success('Purchase order cancelled')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not cancel purchase order')
+      toast.error(errorMessage(cause, 'Could not cancel purchase order'))
     } finally {
       setSaving(false)
     }

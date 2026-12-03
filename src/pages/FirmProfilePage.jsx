@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Building2, CheckCircle2, Edit3, FileText, MapPin, Phone, Mail } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, Button, Card, CardBody, useToast } from '../components/ui'
-import { getFirmById } from '../core/firmStore'
 import { getFirm } from '../core/firmService'
 import { canEditFirm } from '../core/accessControl'
 import { useAuth, useFirmContext } from '../context/hooks'
@@ -26,8 +25,7 @@ export default function FirmProfilePage() {
   const toast = useToast()
   const [showEdit, setShowEdit] = useState(false)
   const [detailFirm, setDetailFirm] = useState(null)
-  const localFirm = getFirmById(firmId)
-  const firm = detailFirm ?? (currentFirm?.id === firmId ? currentFirm : localFirm)
+  const firm = detailFirm ?? (currentFirm?.id === firmId ? currentFirm : null)
   const canEdit = Boolean(firm && canEditFirm(currentUser, firmId))
 
   useEffect(() => {

@@ -109,6 +109,10 @@ export function getAccessibleFirmIds(user, firms = []) {
   return getAccessibleFirms(user, firms).map((firm) => firm.id ?? firm.firmId)
 }
 
+export function hasExportPermission(user, moduleId = 'Reports') {
+  return getDataPermission(user, moduleId, 'export', 'all')
+}
+
 export function canAccessRecord(user, record, moduleId, action = 'view') {
   const firmId = record?.firmId
   if (!hasModulePermission(user, moduleId, action)) return false

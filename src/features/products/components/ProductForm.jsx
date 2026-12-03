@@ -2,7 +2,6 @@ import { Camera, X } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '../../../components/ui'
 import { useFirmContext } from '../../../context/hooks'
-import { getCurrentUser } from '../../users/utils/userUtils'
 import { generateUniqueProductCode } from '../services/productService'
 import { UNITS } from '../utils/productUtils'
 import '../styles/products.css'
@@ -14,10 +13,8 @@ const toNumber = (value) => {
 
 export default function ProductForm({ mode, product, categories, onClose, onSubmit }) {
   const toast = useToast()
-  const { currentFirmId } = useFirmContext()
-  const currentUser = getCurrentUser()
+  const { currentFirmId, currentFirm } = useFirmContext()
   const isEditing = mode === 'edit' && Boolean(product)
-  const initialFirmId = product?.firmId ?? currentFirmId ?? currentUser?.firmId ?? null
   const [form, setForm] = useState(() => ({
     name: product?.name ?? '',
     code: product?.code ?? '',
@@ -25,16 +22,16 @@ export default function ProductForm({ mode, product, categories, onClose, onSubm
     buyingPrice: product?.buyingPrice ?? '',
     sellingPrice: product?.sellingPrice ?? '',
     quantity: product?.quantity ?? 0,
-    minStock: product?.minStock ?? 0,
+    minStock: product?.minStock ?? currentFirm?.settings?.defaultMinStock ?? 0,
     unit: product?.unit ?? 'nos',
     taxSGST: product?.taxSGST ?? '',
     taxCGST: product?.taxCGST ?? '',
     taxIGST: product?.taxIGST ?? '',
     notes: product?.description ?? product?.notes ?? '',
-    firmId: initialFirmId,
     status: product?.status ?? 'active',
   }))
   const [imagePreview, setImagePreview] = useState(product?.image ?? '')
+  const [imageFile, setImageFile] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -57,24 +54,20 @@ export default function ProductForm({ mode, product, categories, onClose, onSubm
     }
 
     setSaving(true)
-    const code = form.code.trim().toUpperCase() || generateUniqueProductCode(form.firmId, form.name.trim().slice(0, 12) || 'PRD')
+    const code = form.code.trim().toUpperCase() || generateUniqueProductCode(currentFirmId, form.name.trim().slice(0, 12) || 'PRD')
     const data = {
-      id: product?.id,
       name: form.name.trim(),
       code,
       categoryId: form.categoryId,
       unit: form.unit,
-      image: imagePreview || undefined,
-      firmId: form.firmId,
       buyingPrice: toNumber(form.buyingPrice),
       sellingPrice: toNumber(form.sellingPrice),
-      quantity: toNumber(form.quantity),
       minStock: toNumber(form.minStock),
-      taxSGST: form.taxSGST === '' ? null : toNumber(form.taxSGST),
-      taxCGST: form.taxCGST === '' ? null : toNumber(form.taxCGST),
-      taxIGST: form.taxIGST === '' ? null : toNumber(form.taxIGST),
+      notes: form.notes.trim(),
       description: form.notes.trim(),
       status: form.status,
+      ...(isEditing ? {} : { quantity: toNumber(form.quantity) }),
+      ...(imageFile ? { imageFile } : {}),
     }
 
     try {
@@ -93,6 +86,7 @@ export default function ProductForm({ mode, product, categories, onClose, onSubm
       return
     }
     const reader = new FileReader()
+    setImageFile(file)
     reader.onload = () => setImagePreview(String(reader.result))
     reader.onerror = () => toast.error('Could not read the image')
     reader.readAsDataURL(file)
@@ -130,7 +124,7 @@ export default function ProductForm({ mode, product, categories, onClose, onSubm
             </Field>
             <Field label="Dealer Selling Price" error={errors.buyingPrice}><input type="number" min="0" step="0.01" value={form.buyingPrice} onChange={update('buyingPrice')} placeholder="0" /></Field>
             <Field label="Customer Selling Price" error={errors.sellingPrice}><input type="number" min="0" step="0.01" value={form.sellingPrice} onChange={update('sellingPrice')} placeholder="0" /></Field>
-            <Field label="Quantity" error={errors.quantity}><input type="number" min="0" step="1" value={form.quantity} onChange={update('quantity')} placeholder="0" /></Field>
+            <Field label={isEditing ? "Quantity (managed by Inventory)" : "Quantity"} error={errors.quantity}><input type="number" min="0" step="1" value={form.quantity} onChange={update('quantity')} placeholder="0" disabled={isEditing} /></Field>
             <Field label="Quantity Alert"><input type="number" min="0" step="1" value={form.minStock} onChange={update('minStock')} placeholder="0" /></Field>
             <Field label="Unit" error={errors.unit} required>
               <select value={form.unit} onChange={update('unit')}>

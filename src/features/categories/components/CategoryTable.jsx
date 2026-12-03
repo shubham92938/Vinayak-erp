@@ -1,7 +1,6 @@
 import { Edit3, Trash2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { RecordedTable } from '../../../components/recorded'
-import { getFirms } from '../../../core/firmStore'
 import { CATEGORY_STATUSES } from '../services/categoryService'
 import { formatRecordedCategoryDate, getCategorySlug } from '../services/categoryUtils'
 import '../styles/categories.css'
@@ -103,21 +102,8 @@ export default function CategoryTable({
     },
   ], [canDelete, canEdit, onRowDelete, onRowEdit])
 
-  const firms = useMemo(() => getFirms(), [])
-
   const advancedFilters = showAdvancedFilters ? (
     <div className="recorded-category-filters">
-      <label>
-        <span>Firm:</span>
-        <select
-          value={filters.firmId}
-          onChange={(event) => onFiltersChange((current) => ({ ...current, firmId: event.target.value }))}
-          aria-label="Filter categories by firm"
-        >
-          <option value="all">All firms</option>
-          {firms.map((firm) => <option key={firm.id} value={firm.id}>{firm.name}</option>)}
-        </select>
-      </label>
       <label>
         <span>Status:</span>
         <select

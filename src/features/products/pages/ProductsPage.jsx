@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Boxes,
-  CircleDollarSign,
   Edit3,
   Eye,
   FileDown,
@@ -19,16 +18,15 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, ConfirmDialog, Input, useToast } from '../../../components/ui'
 import { useAuth, useFirmContext } from '../../../context/hooks'
-import { hasModulePermission } from '../../../core/accessControl'
-import { downloadCsv } from '../../../utils/csv'
-import { getCategoriesWithProductCounts } from '../../categories/services/categoryService'
-import { getFirmLabel } from '../../users/utils/userUtils'
+import { hasExportPermission, hasModulePermission } from '../../../core/accessControl'
+import { downloadCsv as downloadServerCsv, errorMessage } from '../../../core/api/firmApi'
+import useFirmResource from '../../../hooks/useFirmResource'
 import ProductImage from '../components/ProductImage'
 import ProductStatusBadge from '../components/ProductStatusBadge'
 import ProductForm from '../components/ProductForm'
 import ProductTable from '../components/ProductTable'
 import { useProducts } from '../hooks/useProducts'
-import { formatPrice, getKpis, getStockStatus, getStockStatusLabel, PRODUCT_CSV_COLUMNS } from '../utils/productUtils'
+import { formatPrice, getKpis, getStockStatus, getStockStatusLabel } from '../utils/productUtils'
 import '../styles/products.css'
 
 function ProductCard({ product, category, onView, onEdit, onDelete, canEdit, canDelete }) {
@@ -123,8 +121,8 @@ export default function ProductsPage() {
     ? `/firms/${currentFirmId}/workspace`
     : ''
   const canCreateProducts = hasModulePermission(currentUser, 'Products', 'create')
-  const canExportProducts = hasModulePermission(currentUser, 'Products', 'export')
-  const categories = getCategoriesWithProductCounts()
+  const canExportProducts = hasExportPermission(currentUser)
+  const { items: categories } = useFirmResource('categories')
   const categoriesById = useMemo(() => Object.fromEntries(categories.map((category) => [category.id, category])), [categories])
   const {
     products,
@@ -135,6 +133,8 @@ export default function ProductsPage() {
     canEditProduct,
     deleteProduct,
     refresh,
+    loading,
+    error,
   } = useProducts({ categoriesById })
   const [formState, setFormState] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -144,53 +144,49 @@ export default function ProductsPage() {
     const summary = getKpis(products)
     const inStock = products.filter((product) => getStockStatus(product) === 'in-stock').length
     const outOfStock = products.filter((product) => getStockStatus(product) === 'out-of-stock').length
-    const stockValue = products.reduce((sum, product) => sum + Number(product.sellingPrice ?? 0) * Number(product.quantity ?? 0), 0)
-    return { ...summary, inStock, outOfStock, stockValue }
+    return { ...summary, inStock, outOfStock }
   }, [products])
 
-  const exportCsv = () => {
-    if (!canExportProducts) return
-    downloadCsv({
-      filename: 'vinayak-products.csv',
-      columns: PRODUCT_CSV_COLUMNS,
-      rows: products.map((product) => ({
-        id: product.id,
-        name: product.name,
-        code: product.code,
-        categoryId: categoriesById[product.categoryId]?.name ?? product.categoryId,
-        firmId: getFirmLabel(product.firmId),
-        unit: product.unit,
-        quantity: product.quantity,
-        buyingPrice: product.buyingPrice,
-        sellingPrice: product.sellingPrice,
-        status: product.status,
-        createdAt: product.createdAt,
-      })),
-    })
+  const exportCsv = async () => {
+    if (!canExportProducts || !currentFirmId) return
+    try {
+      await downloadServerCsv(currentFirmId, 'exports/products.csv', {}, 'products.csv')
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'Unable to export products'))
+    }
   }
 
-  const handleSave = (productData) => {
-    const saved = formState?.mode === 'add'
-      ? createProduct(productData)
-      : saveProduct(formState?.id, productData)
-    if (!saved) {
-      toast.error('The product could not be saved')
+  const handleSave = async (productData) => {
+    try {
+      const saved = formState?.mode === 'add'
+        ? await createProduct(productData)
+        : await saveProduct(formState?.id, productData)
+      if (!saved) {
+        toast.error('The product could not be saved')
+        return null
+      }
+      toast.success(formState?.mode === 'add' ? 'Product created' : 'Product updated')
+      setFormState(null)
+      return saved
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'The product could not be saved'))
       return null
     }
-    toast.success(formState?.mode === 'add' ? 'Product created' : 'Product updated')
-    setFormState(null)
-    return saved
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget || !canEditProduct(deleteTarget.id, 'delete')) return
-    const deleted = deleteProduct(deleteTarget.id)
-    if (!deleted) {
-      toast.error('The product could not be deleted')
-      return
+    try {
+      const deleted = await deleteProduct(deleteTarget.id)
+      if (!deleted) {
+        toast.error('The product could not be deleted')
+        return
+      }
+      toast.success('Product deleted')
+      setDeleteTarget(null)
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'The product could not be deleted'))
     }
-    toast.success('Product deleted')
-    setDeleteTarget(null)
   }
 
   if (formState) {
@@ -225,12 +221,14 @@ export default function ProductsPage() {
         </div>
       </header>
 
+      {error && <p className="products-load-error" role="alert">Could not load products: {errorMessage(error)}</p>}
+      {loading && <p className="products-loading" role="status">Loading products…</p>}
+
       <section className="products-kpi-grid" aria-label="Product summary">
         <article className="products-kpi-card products-kpi-card--mint"><span><Package size={17} /></span><small>Total Products</small><strong>{kpis.total}</strong><em>{kpis.active} active</em></article>
         <article className="products-kpi-card products-kpi-card--blue"><span><Boxes size={17} /></span><small>In Stock</small><strong>{kpis.inStock}</strong><em>{kpis.total ? `${Math.round((kpis.inStock / kpis.total) * 100)}% of total` : 'No data yet'}</em></article>
         <article className="products-kpi-card products-kpi-card--peach"><span><AlertTriangle size={17} /></span><small>Low Stock</small><strong>{kpis.lowStock}</strong><em>At minimum level</em></article>
         <article className="products-kpi-card products-kpi-card--rose"><span><XCircle size={17} /></span><small>Out of Stock</small><strong>{kpis.outOfStock}</strong><em>{kpis.total ? `${Math.round((kpis.outOfStock / kpis.total) * 100)}% of total` : 'No data yet'}</em></article>
-        <article className="products-kpi-card products-kpi-card--lavender"><span><CircleDollarSign size={17} /></span><small>Stock Valuation</small><strong>{formatPrice(kpis.stockValue)}</strong><em>Based on selling price</em></article>
       </section>
 
       {viewMode === 'cards' ? (

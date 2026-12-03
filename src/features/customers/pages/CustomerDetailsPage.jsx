@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, Card, CardBody } from '../../../components/ui'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
-import { getCustomerById } from '../../../core/store'
+import { errorMessage } from '../../../core/api/firmApi'
+import { upsertResourceItem } from '../../../core/firmResources'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 import { getCustomer } from '../services/customerApiService'
 import { formatMoney } from '../utils/customerUtils'
 import CustomerDetailsCard from '../components/CustomerDetailsCard'
@@ -23,45 +25,19 @@ export default function CustomerDetailsPage({ customerId: providedCustomerId }) 
   const { customerId: routeCustomerId } = useParams()
   const customerId = providedCustomerId ?? routeCustomerId
   const [tab, setTab] = useState('Overview')
-  const [customer, setCustomer] = useState(() => currentFirmId ? null : getCustomerById(customerId))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
-  const [error, setError] = useState(null)
   const [showEdit, setShowEdit] = useState(false)
   const canEdit = hasModulePermission(currentUser, 'Customers', 'edit')
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
     ? `/firms/${currentFirmId}/workspace`
     : ''
-
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep the legacy/demo route synchronous when no firm workspace is selected.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCustomer(getCustomerById(customerId))
-      setLoading(false)
-      return () => { active = false }
-    }
-
-    setLoading(true)
-    getCustomer(currentFirmId, customerId)
-      .then((record) => {
-        if (active) {
-          setCustomer(record)
-          setError(null)
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setCustomer(null)
-          setError(cause)
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => { active = false }
-  }, [currentFirmId, customerId])
+  const fetchCustomer = useCallback((firmId) => getCustomer(firmId, customerId), [customerId])
+  const {
+    data: customer,
+    loading,
+    error,
+    refresh,
+    setData,
+  } = useFirmQuery(fetchCustomer, [customerId], { initialData: null })
 
   if (loading) {
     return <div className="customers-page"><p className="customers-loading">Loading customer…</p></div>
@@ -70,7 +46,7 @@ export default function CustomerDetailsPage({ customerId: providedCustomerId }) 
   if (!customer) {
     return (
       <div className="customers-page">
-        <p className="customers-empty">{error?.message ?? 'Customer not found.'}</p>
+        <p className="customers-empty">{errorMessage(error, 'Customer not found.')}</p>
         <Button variant="secondary" onClick={() => navigate(`${routePrefix}/customers`)}>Back to Customers</Button>
       </div>
     )
@@ -132,7 +108,9 @@ export default function CustomerDetailsPage({ customerId: providedCustomerId }) 
           customer={customer}
           onClose={() => setShowEdit(false)}
           onSave={(updated) => {
-            setCustomer(updated)
+            setData(updated)
+            upsertResourceItem('customers', updated, currentFirmId)
+            refresh()
           }}
         />
       )}

@@ -7,7 +7,8 @@ import {
   DropdownSeparator,
   DropdownTrigger,
 } from '../../ui'
-import { useAuth } from '../../../context/hooks'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { getInitials } from '../../../features/users/utils/userUtils'
 import './UserMenu.css'
 
@@ -21,6 +22,7 @@ function roleLabel(role) {
 export default function UserMenu() {
   const navigate = useNavigate()
   const { currentUser, logout } = useAuth()
+  const { currentFirmId } = useFirmContext()
   const name = currentUser?.name ?? 'User'
   const initials = getInitials(name)
 
@@ -53,8 +55,8 @@ export default function UserMenu() {
           </div>
         </div>
         <DropdownSeparator />
-        <DropdownItem icon={<UserRound size={15} />} onSelect={() => navigate('/profile')}>My Profile</DropdownItem>
-        <DropdownItem icon={<Settings size={15} />} onSelect={() => navigate('/settings/account')}>Account Settings</DropdownItem>
+        <DropdownItem icon={<UserRound size={15} />} onSelect={() => navigate(getWorkspaceRoutePath(currentFirmId, '/profile'))}>My Profile</DropdownItem>
+        <DropdownItem icon={<Settings size={15} />} onSelect={() => navigate(getWorkspaceRoutePath(currentFirmId, '/settings/account'))}>Account Settings</DropdownItem>
         <DropdownSeparator />
         <DropdownItem danger icon={<LogOut size={15} />} onSelect={handleLogout}>Logout</DropdownItem>
       </DropdownMenu>

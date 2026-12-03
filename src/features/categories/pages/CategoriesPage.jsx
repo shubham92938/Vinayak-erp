@@ -1,10 +1,11 @@
 import { Plus } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { Button, ConfirmDialog, Modal, useToast } from '../../../components/ui'
-import { useAuth } from '../../../context/hooks'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
-import { getProducts } from '../../products/services/productService'
+import { errorMessage } from '../../../core/api/firmApi'
+import useFirmResource from '../../../hooks/useFirmResource'
 import CategoryForm from '../components/CategoryForm'
 import CategoryTable from '../components/CategoryTable'
 import { useCategories } from '../hooks/useCategories'
@@ -13,7 +14,12 @@ import '../styles/categories.css'
 export default function CategoriesPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
   const { currentUser } = useAuth()
+  const { currentFirmId } = useFirmContext()
+  const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
+    ? `/firms/${currentFirmId}/workspace`
+    : ''
   const canCreateCategories = hasModulePermission(currentUser, 'Categories', 'create')
   const canEditCategories = hasModulePermission(currentUser, 'Categories', 'edit')
   const canDeleteCategories = hasModulePermission(currentUser, 'Categories', 'delete')
@@ -23,14 +29,21 @@ export default function CategoriesPage() {
     setFilters,
     createCategory,
     deleteCategory,
+    loading,
+    error,
   } = useCategories()
+  const { items: products } = useFirmResource('products')
   const [confirmState, setConfirmState] = useState(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
 
-  const handleDelete = (categoryId) => {
+  const handleDelete = async (categoryId) => {
     if (!canDeleteCategories) return
-    const result = deleteCategory(categoryId)
-    if (result.deleted) toast.success('Category deleted')
+    try {
+      const result = await deleteCategory(categoryId)
+      if (result.deleted) toast.success('Category deleted')
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'Could not delete category'))
+    }
   }
 
   const requestDelete = (categoryId) => {
@@ -38,9 +51,9 @@ export default function CategoriesPage() {
     setConfirmState({ category: categories.find((entry) => entry.id === categoryId) })
   }
 
-  const handleCreate = (categoryData) => {
+  const handleCreate = async (categoryData) => {
     if (!canCreateCategories) return null
-    const created = createCategory(categoryData)
+    const created = await createCategory(categoryData)
     if (!created) {
       toast.error('The category could not be created')
       return null
@@ -70,11 +83,14 @@ export default function CategoriesPage() {
           )}
         </header>
 
+        {error && <p className="categories-empty" role="alert">Could not load categories: {errorMessage(error)}</p>}
+        {loading && <p className="categories-empty" role="status">Loading categories…</p>}
+
         <CategoryTable
           categories={categories}
           filters={filters}
           onFiltersChange={setFilters}
-          onRowEdit={(id) => navigate(`/categories/${id}/edit`)}
+          onRowEdit={(id) => navigate(`${routePrefix}/categories/${id}/edit`)}
           onRowDelete={requestDelete}
           canEdit={canEditCategories}
           canDelete={canDeleteCategories}
@@ -94,7 +110,7 @@ export default function CategoriesPage() {
         open={Boolean(confirmState) && !confirmState.blocked}
         onClose={() => setConfirmState(null)}
         onConfirm={() => {
-          const linked = getProducts().filter((product) => product.categoryId === confirmState?.category?.id)
+          const linked = products.filter((product) => product.categoryId === confirmState?.category?.id)
           if (linked.length > 0) {
             setConfirmState({ blocked: true, category: confirmState.category, products: linked })
             return

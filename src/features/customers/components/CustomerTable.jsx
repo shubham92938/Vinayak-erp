@@ -5,10 +5,8 @@ import { DateRangeFilter } from '../../../components/filters'
 import { getInitials, formatMoney } from '../utils/customerUtils'
 import { CUSTOMER_TYPES, CUSTOMER_STATUSES } from '../utils/customerUtils'
 import { getFarmerSubsidyRate } from '../../../core/farmerSubsidy'
-import { downloadCsv } from '../../../utils/csv'
-import { getCustomerFields, getCustomersCsvRows } from '../services/customerService'
 
-const STATUS_BADGE_VARIANTS = { Active: 'success', Inactive: 'neutral' }
+const STATUS_BADGE_VARIANTS = { active: 'success', inactive: 'neutral' }
 
 export default function CustomerTable({
   customers,
@@ -23,6 +21,7 @@ export default function CustomerTable({
   canEdit = true,
   canDelete = true,
   canExport = true,
+  onExport,
 }) {
   const columns = useMemo(
     () => [
@@ -91,9 +90,9 @@ export default function CustomerTable({
               { label: 'View details', onSelect: () => onRowView(customer.id) },
               { label: 'Edit customer', disabled: !canEdit, onSelect: () => onRowEdit(customer.id) },
               {
-                label: customer.status === 'Active' ? 'Deactivate' : 'Activate',
+                label: customer.status === 'active' ? 'Deactivate' : 'Activate',
                 disabled: !canEdit,
-                onSelect: () => customer.status === 'Active' ? onRowDeactivate(customer.id) : onRowActivate(customer.id),
+                onSelect: () => customer.status === 'active' ? onRowDeactivate(customer.id) : onRowActivate(customer.id),
               },
               { label: 'Delete customer', danger: true, disabled: !canDelete, onSelect: () => onRowDelete(customer.id) },
             ]}
@@ -121,7 +120,7 @@ export default function CustomerTable({
         onClearFilters={onClearFilters}
         filter={(customer) =>
           (filters.customerType === 'all' || customer.customerType === filters.customerType) &&
-          (filters.status === 'all' || customer.status === filters.status) &&
+          (filters.status === 'all' || String(customer.status).toLowerCase() === String(filters.status).toLowerCase()) &&
           (!filters.fromDate || String(customer.createdAt).slice(0, 10) >= filters.fromDate) &&
           (!filters.toDate || String(customer.createdAt).slice(0, 10) <= filters.toDate)
         }
@@ -131,7 +130,7 @@ export default function CustomerTable({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => downloadCsv({ filename: 'vinayak-customers.csv', columns: getCustomerFields().map((field) => ({ key: field.key, label: field.label })), rows: getCustomersCsvRows(customers) })}
+            onClick={onExport}
             disabled={!canExport}
           >
             Export CSV

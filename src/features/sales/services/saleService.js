@@ -1,16 +1,15 @@
 /**
- * Sales service — shared sales calculations and API/store boundaries.
+ * Shared sales helpers. Workspace routes use saleApiService; these legacy
+ * exports remain for the existing stability/demo-only modal components.
  */
-import { mockSales, getSales, getSalesFiltered, getSaleById, getPayments, updateSale } from '../../../core/salesStore'
+import { mockSales, getSales, getSalesFiltered, getSaleById, getPayments, updateSale, createSale } from '../../../core/salesStore'
 import { getProducts } from '../../products/services/productService'
 import { DEFAULT_FIRM_ID } from '../../../config/firms'
 import { getActiveFirmId } from '../../../core/firmContextStore'
 import { calculateSubsidy, getFarmerSubsidyRate, normalizeFarmerType } from '../../../core/farmerSubsidy'
 import { createSaleRemote } from './saleApiService'
 
-export { getSales, getSalesFiltered, getSaleById, getPayments, updateSale }
-export { mockSales }
-export { createSaleRemote }
+export { getSales, getSalesFiltered, getSaleById, getPayments, updateSale, mockSales, createSale, createSaleRemote }
 
 export function getProductsForSale() {
   const activeFirmId = getActiveFirmId()
@@ -55,38 +54,38 @@ export function createChallan({ customerId, customerName, items, discount, date,
   return { ...challan }
 }
 
-function computeTotals(items, discount) {
+function computeTotals(items = [], discount) {
   const subtotal = items.reduce((sum, item) => sum + Number(item.qty ?? item.quantity ?? 0) * Number(item.price ?? 0), 0)
   const taxTotal = Math.round((subtotal * 0.18 + Number.EPSILON) * 100) / 100
   return { subtotal, taxTotal, total: subtotal + taxTotal - Number(discount ?? 0) }
 }
 
-export function getSaleTotals(sale) {
-  const items = Array.isArray(sale?.items) ? sale.items : []
-  const subtotal = Number.isFinite(Number(sale?.subtotal))
+export function getSaleTotals(sale = {}) {
+  const items = Array.isArray(sale.items) ? sale.items : []
+  const subtotal = Number.isFinite(Number(sale.subtotal))
     ? Number(sale.subtotal)
     : items.reduce((sum, item) => sum + Number(item.qty ?? item.quantity ?? 0) * Number(item.price ?? 0), 0)
-  const taxTotal = Number(sale?.taxTotal ?? 0)
-  const grossTotal = Number(sale?.grossTotal ?? (subtotal + taxTotal - Number(sale?.discount ?? 0)))
-  const hasStoredSubsidy = sale?.subsidyAmount !== undefined || sale?.subsidyRate !== undefined
-  const farmerType = normalizeFarmerType(sale?.farmerType ?? sale?.buyerType)
+  const taxTotal = Number(sale.taxTotal ?? 0)
+  const grossTotal = Number(sale.grossTotal ?? (subtotal + taxTotal - Number(sale.discount ?? 0)))
+  const hasStoredSubsidy = sale.subsidyAmount !== undefined || sale.subsidyRate !== undefined
+  const farmerType = normalizeFarmerType(sale.farmerType ?? sale.buyerType)
   const subsidy = hasStoredSubsidy
     ? calculateSubsidy({
-      subtotal: Math.max(0, subtotal - Number(sale?.discount ?? 0)),
+      subtotal: Math.max(0, subtotal - Number(sale.discount ?? 0)),
       taxTotal,
       farmerType,
-      subsidyRate: sale?.subsidyRate,
-      subsidyAmount: sale?.subsidyAmount,
+      subsidyRate: sale.subsidyRate,
+      subsidyAmount: sale.subsidyAmount,
     })
     : { rate: 0, amount: 0, payable: grossTotal }
 
   return {
     subtotal,
     taxTotal,
-    discount: Number(sale?.discount ?? 0),
+    discount: Number(sale.discount ?? 0),
     grossTotal,
-    subsidyRate: hasStoredSubsidy ? Number(sale?.subsidyRate ?? getFarmerSubsidyRate(farmerType)) : 0,
-    subsidyAmount: hasStoredSubsidy ? Number(sale?.subsidyAmount ?? subsidy.amount) : 0,
-    total: Number.isFinite(Number(sale?.total)) ? Number(sale.total) : subsidy.payable,
+    subsidyRate: hasStoredSubsidy ? Number(sale.subsidyRate ?? getFarmerSubsidyRate(farmerType)) : 0,
+    subsidyAmount: hasStoredSubsidy ? Number(sale.subsidyAmount ?? subsidy.amount) : 0,
+    total: Number.isFinite(Number(sale.total)) ? Number(sale.total) : subsidy.payable,
   }
 }

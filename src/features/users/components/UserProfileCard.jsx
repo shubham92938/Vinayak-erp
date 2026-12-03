@@ -3,7 +3,7 @@ import UserAvatar from './UserAvatar'
 import UserStatusBadge from './UserStatusBadge'
 import { getFirmLabel, formatUserDate } from '../utils/userUtils'
 
-export default function UserProfileCard({ user, actions }) {
+export default function UserProfileCard({ user, actions, firms = [] }) {
   return (
     <Card className="user-profile-card">
       <CardBody>
@@ -21,7 +21,7 @@ export default function UserProfileCard({ user, actions }) {
         <div className="user-profile-card__meta">
           <div className="user-profile-card__meta-item">
             <span className="user-profile-card__meta-label">Firm</span>
-            <span className="user-profile-card__meta-value">{getFirmLabel(user.firmId)}</span>
+            <span className="user-profile-card__meta-value">{getFirmLabel(user.firmId, firms)}</span>
           </div>
           <div className="user-profile-card__meta-item">
             <span className="user-profile-card__meta-label">Role</span>

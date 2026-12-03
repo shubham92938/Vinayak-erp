@@ -3,14 +3,13 @@ import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useToast } from '../../../components/ui'
 import { hasModulePermission } from '../../../core/accessControl'
-import { getAccounts } from '../../../core/store'
-import { createSale } from '../../../core/salesStore'
-import { createSalesOrder } from '../../../core/salesOrdersStore'
 import { createSalesOrderRemote } from '../../sales-orders/services/salesOrderApiService'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { calculateSubsidy, getFarmerSubsidyRate, normalizeFarmerType } from '../../../core/farmerSubsidy'
 import { createSaleRemote } from '../services/saleApiService'
-import { listAccountsRemote } from '../../transactions/services/transactionApiService'
+import useFirmResource from '../../../hooks/useFirmResource'
+import { loadResource } from '../../../core/firmResources'
+import { errorMessage } from '../../../core/api/firmApi'
 import useCustomers from '../../customers/hooks/useCustomers'
 import CustomerForm from '../../customers/components/CustomerForm'
 import useSalesCatalogue from '../hooks/useSalesCatalogue'
@@ -34,9 +33,9 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
   const effectiveMode = searchParams.get('source') === 'orders' ? 'order' : mode
   const { allCustomers: customers, refresh: refreshCustomers, loading: customersLoading } = useCustomers()
   const { products: catalogueProducts, categories, loading: catalogueLoading, error: catalogueError } = useSalesCatalogue()
-  const [accounts, setAccounts] = useState(() => currentFirmId ? [] : getAccounts())
-  const [accountsLoading, setAccountsLoading] = useState(Boolean(currentFirmId))
-  const [accountsError, setAccountsError] = useState(null)
+  const accountsResource = useFirmResource('accounts')
+  const accounts = accountsResource.items.filter((account) => String(account.status ?? 'active').toLowerCase() === 'active')
+  const accountsLoading = accountsResource.loading
   const [showCustomerForm, setShowCustomerForm] = useState(false)
   const products = [...catalogueProducts].reverse()
   const categoriesById = useMemo(() => Object.fromEntries(categories.map((category) => [category.id, category])), [categories])
@@ -73,43 +72,13 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
     subsidyRate: getFarmerSubsidyRate(farmerType),
     subsidyAmount: form.subsidyAmount,
   })
-  const advance = Math.min(subsidy.payable, Math.max(0, Number(form.advance || 0)))
-  const due = Math.max(0, subsidy.payable - advance)
+  const advance = Number(form.advance || 0)
+  const duePreview = Math.max(0, subsidy.payable - Math.max(0, advance))
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
     ? `/firms/${currentFirmId}/workspace`
     : ''
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }))
 
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep the legacy compatibility route on its in-memory account list.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAccounts(getAccounts())
-      setAccountsLoading(false)
-      setAccountsError(null)
-      return () => { active = false }
-    }
-
-    setAccountsLoading(true)
-    listAccountsRemote(currentFirmId)
-      .then((rows) => {
-        if (active) {
-          setAccounts(rows.filter((account) => String(account.status ?? 'active').toLowerCase() !== 'inactive'))
-          setAccountsError(null)
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setAccounts([])
-          setAccountsError(cause)
-        }
-      })
-      .finally(() => {
-        if (active) setAccountsLoading(false)
-      })
-    return () => { active = false }
-  }, [currentFirmId])
 
   useEffect(() => {
     if (!form.advanceAccountId && accounts[0]?.id) {
@@ -172,14 +141,6 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
       toast.error('Product quantity must be greater than zero')
       return
     }
-    if (Number(form.subsidyAmount || subsidy.amount) > subsidy.grossTotal) {
-      toast.error('Subsidy cannot be greater than the gross bill amount')
-      return
-    }
-    if (Number(form.advance || 0) > subsidy.payable) {
-      toast.error('Advance cannot be greater than the customer payable amount')
-      return
-    }
     if (effectiveMode === 'sale' && Number(form.advance || 0) > 0 && (!form.advanceAccountId || accountsLoading || accounts.length === 0)) {
       toast.error('Select an account for the advance payment')
       return
@@ -188,36 +149,32 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
     setSaving(true)
     const payload = {
       customerId: form.customerId,
-      customerName: selectedCustomer?.name ?? 'Customer',
       farmerType,
-      items: items.map((item) => ({ ...item, qty: Number(item.qty), quantity: Number(item.qty), price: Number(item.price), taxPct: Number(item.taxPct || 0) })),
+      items: items.map((item) => ({ productId: item.productId, quantity: Number(item.qty), price: Number(item.price), taxPct: Number(item.taxPct || 0) })),
       advance,
       advanceAccountId: form.advanceAccountId,
       subsidyRate: subsidy.rate,
-      subsidyAmount: subsidy.amount,
-      grossTotal: subsidy.grossTotal,
+      ...(form.subsidyAmount !== '' ? { subsidyAmount: Number(form.subsidyAmount) } : {}),
       date: form.date,
       saleDate: `${form.date}T00:00:00.000Z`,
-      expectedDelivery: `${form.date}T00:00:00.000Z`,
       notes: form.notes,
       type: form.orderType,
-      reference: form.reference,
-      documentNumber: form.reference,
-      paymentType: form.paymentType,
       paymentMode: form.paymentType,
       buyerType: farmerType,
       saleType: 'Retail',
-      orderType: form.orderType,
     }
 
     try {
+      if (!currentFirmId) throw new Error('Select a firm before saving')
       if (effectiveMode === 'sale') {
-        if (currentFirmId) await createSaleRemote(currentFirmId, payload)
-        else createSale(payload)
-      } else if (currentFirmId) {
-        await createSalesOrderRemote(currentFirmId, payload)
+        await createSaleRemote(currentFirmId, payload)
+        await Promise.all([
+          loadResource('products', { force: true }),
+          loadResource('customers', { force: true }),
+          loadResource('accounts', { force: true }),
+        ])
       } else {
-        createSalesOrder(payload)
+        await createSalesOrderRemote(currentFirmId, { ...payload, expectedDelivery: `${form.date}T00:00:00.000Z` })
       }
       toast.success(effectiveMode === 'sale' ? 'Sale saved' : 'Sales order created')
       onClose?.()
@@ -226,7 +183,7 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
         : searchParams.get('source') === 'orders' ? 'orders' : 'sales-orders'
       navigate(`${routePrefix}/${destination}`)
     } catch (error) {
-      toast.error(error?.message ?? 'Could not save the sale')
+      toast.error(errorMessage(error, 'Could not save the sale'))
     } finally {
       setSaving(false)
     }
@@ -241,8 +198,7 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
 
       <form onSubmit={submit}>
         <section className="recorded-order-card">
-          {catalogueError && <div className="recorded-order-form-error" role="alert">Could not load products: {catalogueError.message}</div>}
-          {accountsError && <div className="recorded-order-form-error" role="alert">Could not load payment accounts: {accountsError.message}</div>}
+          {catalogueError && <div className="recorded-order-form-error" role="alert">Could not load products: {errorMessage(catalogueError)}</div>}
           <div className="recorded-order-grid recorded-order-grid--top">
             <Field label="Date" required><input type="date" value={form.date} onChange={(event) => setField('date', event.target.value)} /></Field>
             <Field
@@ -277,10 +233,10 @@ export default function RecordedSalesOrderForm({ mode = 'order', onClose }) {
               <span>Tax</span><b>{formatMoney(tax)}</b>
               <span>Gross bill</span><b>{formatMoney(subsidy.grossTotal)}</b>
               <span>Subsidy ({subsidy.rate}%)</span>
-              <input type="number" min="0" max={subsidy.grossTotal} step="0.01" value={form.subsidyAmount === '' ? subsidy.defaultAmount.toFixed(2) : form.subsidyAmount} onChange={(event) => setField('subsidyAmount', event.target.value)} aria-label="Editable subsidy amount" />
+              <input type="number" min="0" step="0.01" value={form.subsidyAmount === '' ? subsidy.defaultAmount.toFixed(2) : form.subsidyAmount} onChange={(event) => setField('subsidyAmount', event.target.value)} aria-label="Editable subsidy amount" />
               <span>Customer payable</span><strong>{formatMoney(subsidy.payable)}</strong>
               <span>Advance paid</span><b>{formatMoney(advance)}</b>
-              <span>Due amount</span><strong className="recorded-order-totals__due">{formatMoney(due)}</strong>
+              <span>Due amount</span><strong className="recorded-order-totals__due">{formatMoney(duePreview)}</strong>
             </div>
           </div>
 

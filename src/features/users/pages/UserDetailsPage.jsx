@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, Card, CardBody, Modal, Select, useToast } from '../../../components/ui'
 import { useUsers } from '../hooks/useUsers'
-import { useAuth } from '../../../context/hooks'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { canAccessRecord, hasModulePermission } from '../../../core/accessControl'
 import UserActivityTimeline from '../components/UserActivityTimeline'
 import UserPermissionMatrix from '../components/UserPermissionMatrix'
@@ -15,9 +15,14 @@ const ROLE_OPTIONS = USER_ROLES.map((role) => ({ value: role.id, label: role.lab
 
 export default function UserDetailsPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { userId } = useParams()
   const toast = useToast()
   const { currentUser } = useAuth()
+  const { accessibleFirms, currentFirmId } = useFirmContext()
+  const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
+    ? `/firms/${currentFirmId}/workspace`
+    : ''
   const { getUserById, saveUser, getActivityForUser, toggleUserStatus } = useUsers()
   const user = getUserById(userId)
   const canEditUsers = hasModulePermission(currentUser, 'Users & Permissions', 'edit') && (
@@ -57,18 +62,18 @@ export default function UserDetailsPage() {
             <p className="users-header__eyebrow"><span aria-hidden="true">#</span> User Details</p>
             <h1 className="users-details-header__title">{user?.name ?? 'User not found'}</h1>
             <p className="users-details-header__subtitle">
-              {user ? `${user.email} · ${getFirmLabel(user.firmId)} · ${user.role}` : 'User details unavailable'}
+              {user ? `${user.email} · ${getFirmLabel(user.firmId, accessibleFirms)} · ${user.role}` : 'User details unavailable'}
             </p>
           </div>
           {user ? (
             <div className="users-details-header__actions">
-              <Button variant="secondary" onClick={() => navigate('/users')}>Back to Users</Button>
+              <Button variant="secondary" onClick={() => navigate(`${routePrefix}/users`)}>Back to Users</Button>
               <Button variant="secondary" onClick={handleToggleStatus} disabled={!canEditUsers}>
                 {user.status === 'active' ? 'Deactivate' : 'Activate'}
               </Button>
             </div>
           ) : (
-            <Button variant="secondary" onClick={() => navigate('/users')}>Back to Users</Button>
+            <Button variant="secondary" onClick={() => navigate(`${routePrefix}/users`)}>Back to Users</Button>
           )}
         </div>
 
@@ -90,14 +95,14 @@ export default function UserDetailsPage() {
 
       {user && (
         <>
-          <UserProfileCard user={user} actions={<Button size="sm" onClick={() => setIsEditingRole(true)} disabled={!canEditUsers}>Edit Role</Button>} />
+          <UserProfileCard firms={accessibleFirms} user={user} actions={<Button size="sm" onClick={() => setIsEditingRole(true)} disabled={!canEditUsers}>Edit Role</Button>} />
 
           {tab === 'Overview' && (
             <Card className="users-details-card">
               <CardBody className="users-details-summary">
                 <div className="users-details-summary__item">
                   <span className="users-details-summary__label">Firm</span>
-                  <span className="users-details-summary__value">{getFirmLabel(user.firmId)}</span>
+                  <span className="users-details-summary__value">{getFirmLabel(user.firmId, accessibleFirms)}</span>
                 </div>
                 <div className="users-details-summary__item">
                   <span className="users-details-summary__label">Role</span>
