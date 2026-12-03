@@ -9,6 +9,7 @@ import { DEFAULT_FIRM_ID } from '../config/firms'
 import { getActiveFirmId } from './firmContextStore'
 import { nextId, roundMoney } from './numbers'
 import { formatMoney as formatMoneyBase, formatDate as formatDateBase } from './numbers'
+import { normalizeFarmerType } from './farmerSubsidy'
 import { isStabilityModeEnabled } from './stabilityMode'
 import {
   STABILITY_ACCOUNTS,
@@ -64,7 +65,6 @@ export const mockFinancialSettings = {
   numberFormats: {
     invoice: 'INV/{MM}{YY}/{NNNN}',
     challan: 'CHAL/{MM}{YY}/{NNNN}',
-    quotation: 'QUOT/{MM}{YY}/{NNNN}',
     purchaseOrder: 'PO/{MM}{YY}/{NNNN}',
   },
 }
@@ -151,7 +151,7 @@ export function getCustomers(filters = {}) {
   const search = String(query ?? '').trim().toLowerCase()
 
   return mockCustomers.filter((customer) => {
-    if (search && !`${customer.name} ${customer.code} ${customer.city} ${customer.email}`.toLowerCase().includes(search)) return false
+    if (search && `${customer.name} ${customer.phone} ${customer.address} ${customer.customerType}`.toLowerCase().includes(search) === false) return false
     if (type && type !== 'all' && customer.customerType !== type) return false
     if (status && status !== 'all' && customer.status !== status) return false
     const activeFirmId = getActiveFirmId()
@@ -168,6 +168,10 @@ mockCustomers.forEach((customer, index) => {
   if (!customer.createdAt) {
     customer.createdAt = `2026-08-0${index + 1}T10:00:00`
   }
+  customer.customerType = normalizeFarmerType(customer.customerType ?? customer.type)
+  customer.farmerType = customer.customerType
+  customer.type = customer.customerType
+  customer.subsidyRate = customer.customerType === 'Big Farmer' ? 55 : 45
 })
 
 export function getCustomerById(customerId) {
@@ -181,9 +185,18 @@ export function createCustomer(customerData) {
   const activeFirmId = getActiveFirmId()
   const requestedFirmId = customerData.firmId ?? activeFirmId ?? DEFAULT_FIRM_ID
   const firmId = activeFirmId ?? requestedFirmId
-  const customer = { id: `CUST-${String(mockCustomers.length + 1).padStart(3, '0')}`, status: 'Active', customerType: 'Regular Customer', ...customerData, firmId }
-  customer.customerType = customer.customerType === 'Dealer' ? 'Dealer' : 'Regular Customer'
-  customer.type = customer.customerType === 'Dealer' ? 'Dealer' : 'Regular Customer'
+  const farmerType = customerData.customerType === 'Big Farmer' ? 'Big Farmer' : 'Small Farmer'
+  const customer = {
+    id: `CUST-${String(mockCustomers.length + 1).padStart(3, '0')}`,
+    status: 'Active',
+    customerType: farmerType,
+    type: farmerType,
+    landAreaHectares: customerData.landAreaHectares ?? '',
+    ...customerData,
+    firmId,
+  }
+  customer.customerType = customer.customerType === 'Big Farmer' ? 'Big Farmer' : 'Small Farmer'
+  customer.type = customer.customerType
   mockCustomers.push(customer)
   return customer
 }
@@ -192,6 +205,10 @@ export function saveCustomer(customerId, customerData) {
   const index = mockCustomers.findIndex((customer) => customer.id === customerId && (!getActiveFirmId() || customer.firmId === getActiveFirmId()))
   if (index === -1) return null
   const customer = { ...mockCustomers[index], ...customerData, firmId: mockCustomers[index].firmId }
+  customer.customerType = normalizeFarmerType(customer.customerType ?? customer.type)
+  customer.farmerType = customer.customerType
+  customer.type = customer.customerType
+  customer.subsidyRate = customer.customerType === 'Big Farmer' ? 55 : 45
   mockCustomers[index] = customer
   return customer
 }

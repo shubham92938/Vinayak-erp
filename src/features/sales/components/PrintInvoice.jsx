@@ -53,9 +53,11 @@ export default function PrintInvoice({ sale, totals }) {
           ))}
         </tbody>
         <tfoot>
-          <tr><td colSpan={4}>Subtotal</td><td className="align-right">{formatMoney(totals.subtotal)}</td></tr>
+          <tr><td colSpan={4}>Product Subtotal</td><td className="align-right">{formatMoney(totals.subtotal)}</td></tr>
           <tr><td colSpan={4}>Tax</td><td className="align-right">{formatMoney(totals.taxTotal)}</td></tr>
-          <tr><td colSpan={4}>Total</td><td className="align-right">{formatMoney(totals.total)}</td></tr>
+          <tr><td colSpan={4}>Gross Bill</td><td className="align-right">{formatMoney(totals.grossTotal)}</td></tr>
+          <tr><td colSpan={4}>Subsidy ({totals.subsidyRate}%)</td><td className="align-right">− {formatMoney(totals.subsidyAmount)}</td></tr>
+          <tr><td colSpan={4}>Customer Payable</td><td className="align-right">{formatMoney(totals.total)}</td></tr>
           {sale.advance ? (
             <tr><td colSpan={4}>Advance Received</td><td className="align-right">{formatMoney(sale.advance)}</td></tr>
           ) : null}

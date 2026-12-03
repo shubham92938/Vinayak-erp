@@ -39,8 +39,6 @@ import PurchaseOrdersPage from './features/purchase-orders/pages/PurchaseOrdersP
 import RecordedPurchaseForm from './features/purchase-orders/pages/RecordedPurchaseForm'
 import PurchaseDetailsPage from './features/purchases/pages/PurchaseDetailsPage'
 import PurchasesPage from './features/purchases/pages/PurchasesPage'
-import QuotationDetailsPage from './features/quotations/pages/QuotationDetailsPage'
-import QuotationsPage from './features/quotations/pages/QuotationsPage'
 import ReportsPage from './features/reports/pages/ReportsPage'
 import SaleDetailsPage from './features/sales/pages/SaleDetailsPage'
 import SalePrintPage from './features/sales/pages/SalePrintPage'
@@ -99,8 +97,6 @@ const PAGE_ROUTES = [
   { path: 'purchase-orders', module: 'Purchase Orders', element: <PurchaseOrdersPage /> },
   { path: 'purchase-orders/new', module: 'Purchase Orders', element: <RecordedPurchaseForm /> },
   { path: 'purchase-orders/:orderId', module: 'Purchase Orders', element: <PurchaseOrderDetailsPage /> },
-  { path: 'quotations', module: 'Quotations', element: <QuotationsPage /> },
-  { path: 'quotations/:quotationId', module: 'Quotations', element: <QuotationDetailsPage /> },
   { path: 'transactions', module: 'Transactions', element: <TransactionsPage /> },
   { path: 'balance', module: 'Balance', element: <BalancePage /> },
   { path: 'payment-in', module: 'Payment In', element: <PaymentInPage /> },

@@ -1,8 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../../components/ui'
 import { useFirmContext } from '../../../context/hooks'
+import useSalesCatalogue from '../../sales/hooks/useSalesCatalogue'
+import { createPurchaseOrderRemote } from '../services/purchaseOrderApiService'
+import { listVendorsRemote } from '../services/vendorApiService'
 import { getCustomers } from '../../../core/store'
 import { createPurchase } from '../../../core/purchaseStore'
 import { createPurchaseOrder } from '../../../core/purchaseOrderStore'
@@ -18,6 +21,108 @@ function today() {
 const emptyRow = { productId: '', qty: 1, price: 0, taxPct: 0 }
 
 export default function RecordedPurchaseForm() {
+  const { currentFirmId } = useFirmContext()
+  return currentFirmId ? <RemotePurchaseOrderForm firmId={currentFirmId} /> : <LocalRecordedPurchaseForm />
+}
+
+function RemotePurchaseOrderForm({ firmId }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { products, loading: productsLoading, error: productsError } = useSalesCatalogue()
+  const [vendors, setVendors] = useState([])
+  const [vendorsLoading, setVendorsLoading] = useState(true)
+  const [vendorsError, setVendorsError] = useState(null)
+  const [form, setForm] = useState({ date: today(), expectedDelivery: '', vendorId: '', notes: '' })
+  const [rows, setRows] = useState([])
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    listVendorsRemote(firmId)
+      .then((records) => {
+        if (active) {
+          setVendors(records.filter((vendor) => vendor.status !== 'Inactive'))
+          setVendorsError(null)
+        }
+      })
+      .catch((cause) => {
+        if (active) {
+          setVendors([])
+          setVendorsError(cause)
+        }
+      })
+      .finally(() => {
+        if (active) setVendorsLoading(false)
+      })
+    return () => { active = false }
+  }, [firmId])
+
+  const subtotal = rows.reduce((sum, row) => sum + Number(row.qty || 0) * Number(row.price || 0), 0)
+  const tax = rows.reduce((sum, row) => sum + (Number(row.qty || 0) * Number(row.price || 0) * Number(row.taxPct || 0)) / 100, 0)
+  const total = subtotal + tax
+  const updateForm = (field, value) => setForm((current) => ({ ...current, [field]: value }))
+  const updateRow = (index, field, value) => setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row))
+  const addRow = () => setRows((current) => [...current, { ...emptyRow }])
+  const removeRow = (index) => setRows((current) => current.filter((_row, rowIndex) => rowIndex !== index))
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (saving) return
+    if (!form.vendorId) {
+      toast.error('Select a vendor')
+      return
+    }
+    if (rows.length === 0 || rows.some((row) => !row.productId || Number(row.qty) <= 0)) {
+      toast.error('Add at least one product with a valid quantity')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await createPurchaseOrderRemote(firmId, {
+        vendorId: form.vendorId,
+        items: rows.map((row) => ({
+          productId: row.productId,
+          quantity: Number(row.qty),
+          price: Number(row.price),
+          taxPct: Number(row.taxPct || 0),
+        })),
+        date: `${form.date}T00:00:00.000Z`,
+        expectedDelivery: form.expectedDelivery ? `${form.expectedDelivery}T23:59:59.000Z` : undefined,
+        notes: form.notes,
+      })
+      toast.success('Purchase order created')
+      navigate(`/firms/${firmId}/workspace/purchase-orders`)
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not create purchase order')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="recorded-purchase-page">
+      <div className="recorded-purchase-page__titlebar">
+        <button type="button" className="recorded-back-button" onClick={() => navigate(`/firms/${firmId}/workspace/purchase-orders`)}>← Back</button>
+        <h1>Create Purchase Order</h1>
+      </div>
+      <form onSubmit={submit} className="recorded-purchase-form">
+        {(vendorsError || productsError) && <div className="recorded-order-form-error" role="alert">Could not load purchase data: {(vendorsError ?? productsError).message}</div>}
+        <div className="recorded-purchase-grid">
+          <Field label="Order Date" required><input type="date" value={form.date} onChange={(event) => updateForm('date', event.target.value)} /></Field>
+          <Field label="Expected Delivery"><input type="date" value={form.expectedDelivery} onChange={(event) => updateForm('expectedDelivery', event.target.value)} /></Field>
+          <Field label="Vendor" required><select value={form.vendorId} onChange={(event) => updateForm('vendorId', event.target.value)} disabled={vendorsLoading}><option value="">{vendorsLoading ? 'Loading vendors…' : vendors.length === 0 ? 'No vendors available' : 'Select vendor'}</option>{vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}{vendor.code ? ` · ${vendor.code}` : ''}</option>)}</select></Field>
+        </div>
+        <PurchaseItems rows={rows} products={products} onAdd={addRow} onUpdate={updateRow} onRemove={removeRow} />
+        <PurchaseSummary subtotal={subtotal} tax={tax} total={total} />
+        <Field label="Notes"><textarea rows="3" value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} placeholder="Optional purchase-order notes" /></Field>
+        <div className="recorded-purchase-submit"><button type="submit" className="recorded-primary-button" disabled={saving || vendorsLoading || productsLoading || vendors.length === 0}>{saving ? 'Saving…' : 'Create Purchase Order'}</button></div>
+      </form>
+    </div>
+  )
+}
+
+function LocalRecordedPurchaseForm() {
   const navigate = useNavigate()
   const toast = useToast()
   const { accessibleFirms, currentFirmId } = useFirmContext()

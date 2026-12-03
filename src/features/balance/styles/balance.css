@@ -90,6 +90,26 @@
   color: var(--color-text-primary);
 }
 
+.balance-load-error,
+.balance-loading {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+}
+
+.balance-load-error {
+  color: var(--color-danger-strong);
+}
+
+.balance-table-wrap {
+  overflow-x: auto;
+}
+
+.balance-empty {
+  padding: var(--space-5) var(--space-3) !important;
+  text-align: center !important;
+  color: var(--color-text-tertiary) !important;
+}
+
 .balance-table {
   width: 100%;
   border-collapse: collapse;

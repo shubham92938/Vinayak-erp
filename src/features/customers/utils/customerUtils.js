@@ -23,9 +23,9 @@ export function getInitials(name) {
 }
 
 export const CUSTOMER_TYPES = [
-  { value: 'all', label: 'All types' },
-  { value: 'Regular Customer', label: 'Regular Customer' },
-  { value: 'Dealer', label: 'Dealer' },
+  { value: 'all', label: 'All farmer types' },
+  { value: 'Big Farmer', label: 'Big Farmer · 55%' },
+  { value: 'Small Farmer', label: 'Small Farmer · 45%' },
 ]
 
 export const CUSTOMER_STATUSES = [

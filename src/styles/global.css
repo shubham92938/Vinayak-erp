@@ -296,3 +296,24 @@ hr {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Global overflow guard: every module owns its own scrollable table/form. */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+.app-shell__content > * {
+  min-width: 0;
+  max-width: 100%;
+}

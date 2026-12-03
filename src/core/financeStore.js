@@ -11,9 +11,7 @@ import {
   mockExpenses,
   mockTransactions,
   getAccounts,
-  calcTotal,
   nextId,
-  nextNumber,
 } from './store'
 import {
   mockSales,
@@ -52,12 +50,10 @@ import {
   cancelSalesOrder,
   SALES_ORDER_STATUSES,
 } from './salesOrdersStore'
-import { getProducts } from '../features/products/services/productService'
 import { DEFAULT_FIRM_ID } from '../config/firms'
 import { getActiveFirmId } from './firmContextStore'
 import { isStabilityModeEnabled } from './stabilityMode'
-import { STABILITY_QUOTATIONS } from './stabilityData'
-import { DEMO_PAYMENTS_OUT, DEMO_QUOTATIONS } from './demoData'
+import { DEMO_PAYMENTS_OUT } from './demoData'
 
 export { formatMoney, formatDate } from './numbers'
 export { mockAccounts, mockExpenses, getAccounts }
@@ -92,93 +88,9 @@ export {
   centralPayments as mockPaymentsIn,
 }
 
-function inferFirmId(record) {
-  return record.firmId
-    ?? getProducts().find((product) => product.id === record.items?.[0]?.productId)?.firmId
-    ?? DEFAULT_FIRM_ID
-}
-
 function inActiveFirm(record) {
   const activeFirmId = getActiveFirmId()
   return !activeFirmId || record?.firmId === activeFirmId
-}
-
-/* --------------------------------------------------------------------------
-   Quotations
-   -------------------------------------------------------------------------- */
-
-export const mockQuotations = (isStabilityModeEnabled() ? STABILITY_QUOTATIONS : DEMO_QUOTATIONS)
-  .map((quote) => ({
-    ...quote,
-    items: quote.items.map((item) => ({ ...item })),
-  }))
-
-mockQuotations.forEach((quote) => {
-  quote.firmId = inferFirmId(quote)
-})
-
-export function getQuotations() {
-  return mockQuotations
-    .filter(inActiveFirm)
-    .map((quote) => ({ ...quote }))
-}
-
-export function getQuotationById(id) {
-  const quote = mockQuotations.find((entry) => entry.id === id && inActiveFirm(entry))
-  return quote ? { ...quote } : null
-}
-
-export function createQuotation(quoteData) {
-  if (!quoteData.items?.length) throw new Error('Quotation requires at least one product')
-
-  const quote = {
-    id: nextId('Q'),
-    number: nextNumber('QUOT'),
-    customerId: quoteData.customerId,
-    customerName: quoteData.customerName,
-    date: quoteData.date ?? new Date().toISOString(),
-    expiryDate: quoteData.expiryDate ?? '',
-    items: quoteData.items,
-    discount: quoteData.discount ?? 0,
-    subtotal: quoteData.items.reduce((sum, item) => sum + item.qty * item.price, 0),
-    taxTotal: 0,
-    status: 'Draft',
-    firmId: getActiveFirmId() ?? quoteData.firmId ?? DEFAULT_FIRM_ID,
-  }
-  quote.taxTotal = calcTotal(quote.subtotal, quote.discount, 18) - quote.subtotal + quote.discount
-  quote.total = calcTotal(quote.subtotal, quote.discount, 18)
-  mockQuotations.push(quote)
-  return { ...quote }
-}
-
-export function updateQuotation(id, quoteData) {
-  const quote = mockQuotations.find((entry) => entry.id === id && inActiveFirm(entry))
-  if (!quote) return null
-  const index = mockQuotations.findIndex((entry) => entry.id === id && inActiveFirm(entry))
-  const updated = { ...mockQuotations[index], ...quoteData, firmId: mockQuotations[index].firmId }
-  mockQuotations[index] = updated
-  return { ...updated }
-}
-
-export function markQuotationAccepted(id) {
-  return updateQuotation(id, { status: 'Accepted' })
-}
-
-export function convertQuotationToSaleOrder(id) {
-  const quote = getQuotationById(id)
-  if (!quote) throw new Error('Quotation not found')
-  if (quote.status !== 'Accepted') throw new Error('Only accepted quotations can be converted')
-
-  const order = createSalesOrder({
-    customerId: quote.customerId,
-    customerName: quote.customerName,
-    expectedDelivery: quote.expiryDate,
-    items: quote.items,
-    firmId: quote.firmId,
-  })
-  const index = mockQuotations.findIndex((entry) => entry.id === id && inActiveFirm(entry))
-  if (index !== -1) mockQuotations[index] = { ...mockQuotations[index], status: 'Converted' }
-  return order
 }
 
 /* --------------------------------------------------------------------------

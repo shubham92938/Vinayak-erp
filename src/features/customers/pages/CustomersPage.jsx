@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, ConfirmDialog, useToast } from '../../../components/ui'
-import { useAuth } from '../../../context/hooks'
+import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
 import { downloadCsv } from '../../../utils/csv'
-import { getCustomers } from '../../../core/store'
-import { getCustomersCsvRows } from '../services/customerService'
-import { getCustomerFields } from '../services/customerService'
+import { getCustomersCsvRows, getCustomerFields } from '../services/customerService'
 import useCustomers from '../hooks/useCustomers'
 import CustomerTable from '../components/CustomerTable'
 import CustomerForm from '../components/CustomerForm'
@@ -15,41 +13,57 @@ import '../styles/customers.css'
 export default function CustomersPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
   const { currentUser } = useAuth()
-  const { customers, filters, setFilters, saveCustomer, deleteCustomer: deleteCustomerHook, refresh } = useCustomers()
+  const { currentFirmId } = useFirmContext()
+  const {
+    customers,
+    allCustomers,
+    filters,
+    setFilters,
+    saveCustomer,
+    deleteCustomer: deleteCustomerHook,
+    refresh,
+    loading,
+    error,
+  } = useCustomers()
   const canCreateCustomers = hasModulePermission(currentUser, 'Customers', 'create')
   const canEditCustomers = hasModulePermission(currentUser, 'Customers', 'edit')
   const canDeleteCustomers = hasModulePermission(currentUser, 'Customers', 'delete')
   const canExportCustomers = hasModulePermission(currentUser, 'Customers', 'export')
+  const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
+    ? `/firms/${currentFirmId}/workspace`
+    : ''
   const [showAdd, setShowAdd] = useState(false)
   const [confirmState, setConfirmState] = useState(null)
 
   const kpis = {
     total: customers.length,
-    dealers: customers.filter((c) => c.customerType === 'Dealer').length,
-    active: customers.filter((c) => c.status === 'Active').length,
+    big: customers.filter((customer) => customer.customerType === 'Big Farmer').length,
+    small: customers.filter((customer) => customer.customerType === 'Small Farmer').length,
+    active: customers.filter((customer) => customer.status === 'Active').length,
   }
 
   const clearFilters = () => setFilters({ query: '', customerType: 'all', status: 'all', fromDate: '', toDate: '' })
 
-  const handleDelete = (customerId) => {
+  const handleDelete = async (customerId) => {
     if (!canDeleteCustomers) return
-    const deleted = deleteCustomerHook(customerId)
-    if (deleted) toast.success('Customer deleted')
+    try {
+      const deleted = await deleteCustomerHook(customerId)
+      if (deleted) toast.success('Customer deleted')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not delete customer')
+    }
   }
 
-  const handleActivate = (customerId) => {
+  const handleStatus = async (customerId, status) => {
     if (!canEditCustomers) return
-    const updated = saveCustomer(customerId, { status: 'Active' })
-    if (updated) toast.success('Customer activated')
-    refresh()
-  }
-
-  const handleDeactivate = (customerId) => {
-    if (!canEditCustomers) return
-    const updated = saveCustomer(customerId, { status: 'Inactive' })
-    if (updated) toast.success('Customer deactivated')
-    refresh()
+    try {
+      const updated = await saveCustomer(customerId, { status })
+      if (updated) toast.success(status === 'Active' ? 'Customer activated' : 'Customer deactivated')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not update customer')
+    }
   }
 
   const exportCsv = () => {
@@ -60,17 +74,6 @@ export default function CustomersPage() {
     })
   }
 
-  const handleSave = (customer) => {
-    if (!customer.id) {
-      const exists = getCustomers().some((entry) => entry.code.toLowerCase() === customer.code?.toLowerCase())
-      if (exists) {
-        toast.error('Customer code already exists')
-        return
-      }
-    }
-    refresh()
-  }
-
   return (
     <div className="customers-page">
       <header className="customers-header">
@@ -78,34 +81,35 @@ export default function CustomersPage() {
           <div className="customers-header__text">
             <p className="customers-header__eyebrow"><span aria-hidden="true">#</span> Customers</p>
             <h1 className="customers-header__title">Customer Management</h1>
-            <p className="customers-header__description">
-              Manage regular customers and dealers across firms.
-            </p>
+            <p className="customers-header__description">Keep only the farmer details needed for sales and subsidy calculation.</p>
           </div>
           <div className="customers-header__actions">
-            <Button variant="secondary" onClick={exportCsv} disabled={!canExportCustomers}>Export CSV</Button>
+            <Button variant="secondary" onClick={exportCsv} disabled={!canExportCustomers || loading}>Export CSV</Button>
             {canCreateCustomers && <Button size="sm" onClick={() => setShowAdd(true)}>Add Customer</Button>}
           </div>
         </div>
 
         <div className="customers-kpi-grid">
           <KpiCard label="Total Customers" value={kpis.total} />
-          <KpiCard label="Regular Customers" value={kpis.total - kpis.dealers} />
-          <KpiCard label="Total Dealers" value={kpis.dealers} />
+          <KpiCard label="Big Farmers · 55%" value={kpis.big} />
+          <KpiCard label="Small Farmers · 45%" value={kpis.small} />
           <KpiCard label="Active Customers" value={kpis.active} />
         </div>
       </header>
+
+      {error && <div className="customers-load-error" role="alert">Could not load customers: {error.message}</div>}
+      {loading && <div className="customers-loading" role="status">Loading customers…</div>}
 
       <CustomerTable
         customers={customers}
         filters={filters}
         onFiltersChange={setFilters}
         onClearFilters={clearFilters}
-        onRowView={(id) => navigate(`/customers/${id}`)}
-        onRowEdit={canEditCustomers ? (id) => navigate(`/customers/${id}`) : () => {}}
-        onRowDelete={canDeleteCustomers ? (id) => setConfirmState({ type: 'delete', customer: getCustomers().find((c) => c.id === id) }) : () => {}}
-        onRowActivate={canEditCustomers ? (id) => handleActivate(id) : () => {}}
-        onRowDeactivate={canEditCustomers ? (id) => handleDeactivate(id) : () => {}}
+        onRowView={(id) => navigate(`${routePrefix}/customers/${id}`)}
+        onRowEdit={canEditCustomers ? (id) => navigate(`${routePrefix}/customers/${id}`) : () => {}}
+        onRowDelete={canDeleteCustomers ? (id) => setConfirmState({ type: 'delete', customer: allCustomers.find((entry) => entry.id === id) }) : () => {}}
+        onRowActivate={canEditCustomers ? (id) => handleStatus(id, 'Active') : () => {}}
+        onRowDeactivate={canEditCustomers ? (id) => handleStatus(id, 'Inactive') : () => {}}
         canEdit={canEditCustomers}
         canDelete={canDeleteCustomers}
         canExport={canExportCustomers}
@@ -113,17 +117,16 @@ export default function CustomersPage() {
 
       {showAdd && (
         <CustomerForm
-          mode="add"
           onClose={() => setShowAdd(false)}
-          onSave={handleSave}
+          onSave={() => refresh()}
         />
       )}
 
       <ConfirmDialog
         open={confirmState?.type === 'delete'}
         onClose={() => setConfirmState(null)}
-        onConfirm={() => {
-          if (confirmState?.customer) handleDelete(confirmState.customer.id)
+        onConfirm={async () => {
+          if (confirmState?.customer) await handleDelete(confirmState.customer.id)
           setConfirmState(null)
         }}
         title="Delete customer?"
