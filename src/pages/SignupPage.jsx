@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { Eye, EyeOff, UserPlus, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import BrandLockup from '../components/brand/BrandLockup'
-import ThemeToggle from '../components/theme/ThemeToggle'
+import AuthShell from '../components/auth/AuthShell'
 import { useToast } from '../components/ui'
 import { useAuth } from '../context/hooks'
 import './LoginPage.css'
@@ -60,99 +59,95 @@ export default function SignupPage() {
     }
   }
 
+  const isBusy = isSubmitting || !authReady
+
   return (
-    <div className="login-page signup-page">
-      <section className="login-page__showcase signup-page__showcase" aria-label="Vinayak ERP">
-        <div className="login-page__brand"><BrandLockup tone="light" size="lg" /></div>
-        <div className="login-page__showcase-copy">
-          <span className="login-page__showcase-kicker"><Sparkles size={14} aria-hidden="true" /> Start with a clear workspace</span>
-          <h1>Make work<br /><em>flow better.</em></h1>
-          <p>Create your Vinayak ERP account, then wait for a Super Admin to grant access to the firms you manage.</p>
-          <ul className="login-page__proof-points">
-            <li><ShieldCheck size={16} aria-hidden="true" /> Built for multi-firm work</li>
-            <li><ShieldCheck size={16} aria-hidden="true" /> Your access stays private</li>
-          </ul>
-        </div>
-        <div className="login-page__showcase-footer">
-          <span>VINAYAK ERP</span>
-          <span>ERP PLATFORM · 2026</span>
-        </div>
-      </section>
+    <AuthShell
+      mode="signup"
+      storyKicker="Start with a clear workspace"
+      storyTitle="Stock every"
+      storyAccent="possibility."
+      storyDescription="Create your account and bring products, customers, stock, and sales into one focused flow."
+    >
+      <div className="auth-form-card__heading">
+        <span className="auth-kicker"><UserRound size={14} aria-hidden="true" /> New workspace account</span>
+        <h2>Sign <em>up.</em></h2>
+        <p>Create your account in a few seconds. Firm access is granted by an administrator.</p>
+      </div>
 
-      <main className="login-card-shell signup-card-shell">
-        <ThemeToggle className="login-card-shell__theme-toggle" />
-        <div className="login-card signup-card">
-          <div className="login-card__header">
-            <span className="login-card__kicker"><UserPlus size={14} aria-hidden="true" /> New workspace account</span>
-            <h2>Create your account</h2>
-            <p>Set up your account in a few seconds. Firm access is granted by an administrator.</p>
-          </div>
+      <form className="auth-form auth-form--signup" onSubmit={submit} noValidate aria-busy={isBusy}>
+        <label className="auth-field">
+          <span className="auth-field__label"><UserRound size={14} aria-hidden="true" /> Full name</span>
+          <input
+            type="text"
+            value={form.name}
+            onChange={updateField('name')}
+            placeholder="Your full name"
+            autoComplete="name"
+            required
+          />
+        </label>
 
-          <form className="login-form signup-form" onSubmit={submit} noValidate>
-            <label className="login-field">
-              <span>Full Name</span>
+        <label className="auth-field">
+          <span className="auth-field__label"><Mail size={14} aria-hidden="true" /> Work email</span>
+          <input
+            type="email"
+            value={form.email}
+            onChange={updateField('email')}
+            placeholder="you@company.com"
+            autoComplete="email"
+            required
+          />
+        </label>
+
+        <div className="auth-form__split-fields">
+          <label className="auth-field">
+            <span className="auth-field__label"><LockKeyhole size={14} aria-hidden="true" /> Password</span>
+            <span className="auth-password">
               <input
-                type="text"
-                value={form.name}
-                onChange={updateField('name')}
-                placeholder="Your full name"
-                autoComplete="name"
+                type={showPassword ? 'text' : 'password'}
+                value={form.password}
+                onChange={updateField('password')}
+                placeholder="At least 6 characters"
+                autoComplete="new-password"
                 required
               />
-            </label>
-            <label className="login-field">
-              <span>Email Address</span>
+              <button type="button" className="auth-password__toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </span>
+          </label>
+
+          <label className="auth-field">
+            <span className="auth-field__label"><LockKeyhole size={14} aria-hidden="true" /> Confirm</span>
+            <span className="auth-password">
               <input
-                type="email"
-                value={form.email}
-                onChange={updateField('email')}
-                placeholder="you@company.com"
-                autoComplete="email"
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={form.confirmPassword}
+                onChange={updateField('confirmPassword')}
+                placeholder="Repeat password"
+                autoComplete="new-password"
                 required
               />
-            </label>
-            <label className="login-field">
-              <span>Password</span>
-              <span className="login-password">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={updateField('password')}
-                  placeholder="At least 6 characters"
-                  autoComplete="new-password"
-                  required
-                />
-                <button type="button" className="login-password__toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </span>
-            </label>
-            <label className="login-field">
-              <span>Confirm Password</span>
-              <span className="login-password">
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={form.confirmPassword}
-                  onChange={updateField('confirmPassword')}
-                  placeholder="Repeat your password"
-                  autoComplete="new-password"
-                  required
-                />
-                <button type="button" className="login-password__toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}>
-                  {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </span>
-            </label>
-
-            {error && <p className="login-form__error" role="alert">{error}</p>}
-            <button type="submit" className="login-submit" disabled={isSubmitting || !authReady}>
-              {!authReady ? 'Checking session…' : isSubmitting ? 'Creating account…' : 'Create Account'}
-            </button>
-            <p className="signup-page__signin">Already have an account? <Link to="/login">Sign in</Link></p>
-          </form>
-          <p className="login-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Your account stays secure while access is being reviewed.</p>
+              <button type="button" className="auth-password__toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}>
+                {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </span>
+          </label>
         </div>
-      </main>
-    </div>
+
+        {error && <p className="auth-form__error" role="alert">{error}</p>}
+
+        <button type="submit" className="auth-submit" disabled={isBusy}>
+          {isBusy && <span className="auth-spinner" aria-hidden="true" />}
+          <span>{!authReady ? 'Checking session…' : isSubmitting ? 'Creating account…' : 'Sign up'}</span>
+          {!isBusy && <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+
+        <p className="auth-form__switch">Already have an account? <Link to="/login">Sign in</Link></p>
+      </form>
+
+      <p className="auth-form-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Your account stays secure while access is being reviewed.</p>
+    </AuthShell>
   )
 }

@@ -14,7 +14,12 @@ export function ProtectedRoute({ children }) {
   const location = useLocation()
 
   if (!authReady) {
-    return <div className="route-loading" role="status">Restoring your session…</div>
+    return (
+      <div className="route-loading" role="status" aria-live="polite">
+        <span className="route-loading__spinner" aria-hidden="true" />
+        <span className="route-loading__label">Restoring your session…</span>
+      </div>
+    )
   }
 
   if (!isAuthenticated) {
@@ -51,7 +56,12 @@ export function WorkspaceRoute() {
     return <Navigate to="/home" replace state={deniedState(location, firmId)} />
   }
   if (currentFirmId !== firmId) {
-    return <div className="route-loading" role="status">Opening workspace…</div>
+    return (
+      <div className="route-loading" role="status" aria-live="polite">
+        <span className="route-loading__spinner" aria-hidden="true" />
+        <span className="route-loading__label">Opening workspace…</span>
+      </div>
+    )
   }
 
   return <MainLayout />
@@ -74,7 +84,12 @@ export function FirmProfileRoute() {
     return <Navigate to="/home" replace state={deniedState(location, firmId)} />
   }
   if (currentFirmId !== firmId) {
-    return <div className="route-loading" role="status">Opening firm profile…</div>
+    return (
+      <div className="route-loading" role="status" aria-live="polite">
+        <span className="route-loading__spinner" aria-hidden="true" />
+        <span className="route-loading__label">Opening firm profile…</span>
+      </div>
+    )
   }
 
   return <MainLayout />
@@ -94,7 +109,12 @@ export function LegacyWorkspaceRoute() {
 
   if (!currentUser) return <Navigate to="/login" replace />
   if (!currentFirmId && fallbackFirm) {
-    return <div className="route-loading" role="status">Opening {fallbackFirm.name} workspace…</div>
+    return (
+      <div className="route-loading" role="status" aria-live="polite">
+        <span className="route-loading__spinner" aria-hidden="true" />
+        <span className="route-loading__label">Opening {fallbackFirm.name} workspace…</span>
+      </div>
+    )
   }
   if (!currentFirmId || !canAccessFirm(currentUser, currentFirmId)) {
     return <Navigate to="/home" replace state={deniedState(location, currentFirmId)} />
