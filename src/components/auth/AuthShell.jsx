@@ -19,7 +19,7 @@ export default function AuthShell({
           <img
             className="auth-visual__image"
             src={productImage}
-            alt="Colorful sprinkles and confectionery products ready for inventory"
+            alt="Drip irrigation pipes, sprinkler heads and farm supply materials arranged for inventory"
             loading="eager"
             decoding="async"
           />
@@ -29,7 +29,7 @@ export default function AuthShell({
               <BrandLockup tone="light" size="md" />
               <span className="auth-visual__badge">
                 <span className="auth-visual__badge-dot" aria-hidden="true" />
-                Business workspace
+                Irrigation & farm supplies
               </span>
             </div>
 
@@ -46,14 +46,14 @@ export default function AuthShell({
               <p>{storyDescription}</p>
 
               <div className="auth-visual__proof" aria-label="Workspace highlights">
-                <span><PackageCheck size={15} aria-hidden="true" /> Inventory in view</span>
-                <span><Boxes size={15} aria-hidden="true" /> Sales to stock, connected</span>
+                <span><PackageCheck size={15} aria-hidden="true" /> Materials in view</span>
+                <span><Boxes size={15} aria-hidden="true" /> Stock to delivery, connected</span>
               </div>
             </div>
 
             <div className="auth-visual__footer">
               <span>VINAYAK ERP</span>
-              <span>BUILT FOR DAILY OPERATIONS</span>
+              <span>BUILT FOR FARM SUPPLY OPERATIONS</span>
             </div>
           </div>
         </section>
@@ -77,7 +77,7 @@ export default function AuthShell({
           </p>
         </main>
       </div>
-      <p className="auth-page__legal">By continuing, you agree to use Vinayak ERP responsibly for your business operations.</p>
+      <p className="auth-page__legal">By continuing, you agree to use Vinayak ERP responsibly for your farm-supply operations.</p>
     </div>
   )
 }

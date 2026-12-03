@@ -64,10 +64,10 @@ export default function SignupPage() {
   return (
     <AuthShell
       mode="signup"
-      storyKicker="Start with a clear workspace"
-      storyTitle="Stock every"
-      storyAccent="possibility."
-      storyDescription="Create your account and bring products, customers, stock, and sales into one focused flow."
+      storyKicker="Built for farm supply teams"
+      storyTitle="Keep every"
+      storyAccent="field moving."
+      storyDescription="Create your account and bring sprinkler parts, pipes, farm materials, stock, and sales into one focused flow."
     >
       <div className="auth-form-card__heading">
         <span className="auth-kicker"><UserRound size={14} aria-hidden="true" /> New workspace account</span>

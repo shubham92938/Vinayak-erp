@@ -45,15 +45,15 @@ export default function LoginPage() {
   return (
     <AuthShell
       mode="login"
-      storyKicker="A calmer way to run operations"
-      storyTitle="Keep every"
-      storyAccent="detail moving."
-      storyDescription="One clear workspace for products, sales, purchases, and the people who keep your business moving."
+      storyKicker="Irrigation, made clearer"
+      storyTitle="Track every"
+      storyAccent="material."
+      storyDescription="One clear workspace for drip lines, sprinkler parts, farm materials, sales, and deliveries."
     >
       <div className="auth-form-card__heading">
         <span className="auth-kicker"><LockKeyhole size={14} aria-hidden="true" /> Secure workspace</span>
         <h2>Welcome <em>back.</em></h2>
-        <p>Sign in to continue to your workspace.</p>
+        <p>Sign in to manage your irrigation and farm-supplies workspace.</p>
       </div>
 
       <form className="auth-form" onSubmit={submit} noValidate aria-busy={isBusy}>
@@ -111,7 +111,7 @@ export default function LoginPage() {
         </div>
       </form>
 
-      <p className="auth-form-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Firm-aware access keeps your workspace focused.</p>
+      <p className="auth-form-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Firm-aware access keeps stock, orders, and materials focused.</p>
     </AuthShell>
   )
 }
