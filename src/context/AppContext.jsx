@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as authService from '../core/authService'
+import { getAccessibleFirms } from '../core/accessControl'
 import * as firmService from '../core/firmService'
 import { getFirms, subscribeToFirms } from '../core/firmStore'
 import { setActiveFirmId } from '../core/firmContextStore'
 import { setAuthFailureHandler } from '../core/apiClient'
 import { AppContext } from './context'
 
+function sameFirmId(left, right) {
+  return left !== null
+    && left !== undefined
+    && right !== null
+    && right !== undefined
+    && String(left) === String(right)
+}
+
 function mergeSessionFirm(sessionFirm, localFirm) {
+  const id = sessionFirm.id ?? sessionFirm.firmId
   return {
     ...(localFirm ?? {}),
     ...sessionFirm,
-    id: sessionFirm.id,
-    firmId: sessionFirm.id,
+    id,
+    firmId: id,
     initials: sessionFirm.initials ?? localFirm?.initials ?? 'F',
   }
 }
@@ -105,17 +115,26 @@ export function AppProvider({ children }) {
 
   const accessibleFirms = useMemo(() => {
     if (!currentUser) return []
-    const localFirmsById = new Map(firms.map((firm) => [firm.id ?? firm.firmId, firm]))
-    return (sessionFirms ?? []).map((firm) => mergeSessionFirm(firm, localFirmsById.get(firm.id)))
+    const localFirmsById = new Map(
+      firms
+        .map((firm) => [firm.id ?? firm.firmId, firm])
+        .filter(([firmId]) => firmId !== null && firmId !== undefined)
+        .map(([firmId, firm]) => [String(firmId), firm]),
+    )
+    const mergedFirms = (sessionFirms ?? []).map((firm) => mergeSessionFirm(
+      firm,
+      localFirmsById.get(String(firm.id ?? firm.firmId)),
+    ))
+    return getAccessibleFirms(currentUser, mergedFirms)
   }, [currentUser, firms, sessionFirms])
 
   const currentFirm = useMemo(
-    () => accessibleFirms.find((firm) => firm.id === currentFirmId) ?? null,
+    () => accessibleFirms.find((firm) => sameFirmId(firm.id, currentFirmId)) ?? null,
     [accessibleFirms, currentFirmId],
   )
 
   useEffect(() => {
-    if (!currentFirmId || accessibleFirms.some((firm) => firm.id === currentFirmId)) return
+    if (!currentFirmId || accessibleFirms.some((firm) => sameFirmId(firm.id, currentFirmId))) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentFirmId(null)
     setActiveFirmId(null)
@@ -157,7 +176,7 @@ export function AppProvider({ children }) {
   const createFirmWithAdmin = useCallback(async (firmData, adminData) => {
     const result = await firmService.createFirmWithAdmin(firmData, adminData)
     setSessionFirms((current) => [
-      ...(current ?? []).filter((firm) => firm.id !== result.firm.id),
+      ...(current ?? []).filter((firm) => !sameFirmId(firm.id ?? firm.firmId, result.firm.id ?? result.firm.firmId)),
       result.firm,
     ])
     setFirmLoadError(null)
@@ -168,7 +187,7 @@ export function AppProvider({ children }) {
   const updateFirm = useCallback(async (firmId, firmData) => {
     const updated = await firmService.updateFirm(firmId, firmData)
     setSessionFirms((current) => (current ?? []).map((firm) => (
-      firm.id === updated.id ? updated : firm
+      sameFirmId(firm.id ?? firm.firmId, updated.id ?? updated.firmId) ? updated : firm
     )))
     setFirmLoadError(null)
     setFirmVersion((value) => value + 1)
@@ -178,7 +197,7 @@ export function AppProvider({ children }) {
   const patchFirm = useCallback(async (firmId, partial) => {
     const updated = await firmService.patchFirm(firmId, partial)
     setSessionFirms((current) => (current ?? []).map((firm) => (
-      firm.id === updated.id ? updated : firm
+      sameFirmId(firm.id ?? firm.firmId, updated.id ?? updated.firmId) ? updated : firm
     )))
     setFirmLoadError(null)
     setFirmVersion((value) => value + 1)
@@ -187,14 +206,14 @@ export function AppProvider({ children }) {
 
   const deleteFirm = useCallback(async (firmId) => {
     await firmService.deleteFirm(firmId)
-    setSessionFirms((current) => (current ?? []).filter((firm) => firm.id !== firmId))
+    setSessionFirms((current) => (current ?? []).filter((firm) => !sameFirmId(firm.id ?? firm.firmId, firmId)))
     setFirmVersion((value) => value + 1)
     return firmId
   }, [])
 
   const selectFirm = useCallback((firmId) => {
     const nextFirmId = firmId ?? null
-    if (nextFirmId && !accessibleFirms.some((firm) => firm.id === nextFirmId)) {
+    if (nextFirmId && !accessibleFirms.some((firm) => sameFirmId(firm.id, nextFirmId))) {
       return false
     }
     setCurrentFirmId(nextFirmId)

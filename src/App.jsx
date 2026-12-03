@@ -8,6 +8,7 @@ import {
   LegacyWorkspaceRoute,
   ModuleGuard,
   ProtectedRoute,
+  SuperAdminRoute,
   WorkspaceRoute,
 } from './routing/routeGuards'
 import BalancePage from './features/balance/pages/BalancePage'
@@ -63,8 +64,18 @@ import SearchPage from './pages/SearchPage'
 const PAGE_ROUTES = [
   { path: 'dashboard', module: 'Dashboard', element: <DashboardPage /> },
   { path: 'components-preview', element: <ComponentsPreviewPage /> },
-  { path: 'users', module: 'Users & Permissions', element: <UsersPage /> },
-  { path: 'users/:userId', module: 'Users & Permissions', element: <UserDetailsPage /> },
+  {
+    path: 'users',
+    module: 'Users & Permissions',
+    superAdminOnly: true,
+    element: <UsersPage />,
+  },
+  {
+    path: 'users/:userId',
+    module: 'Users & Permissions',
+    superAdminOnly: true,
+    element: <UserDetailsPage />,
+  },
   { path: 'products', module: 'Products', element: <ProductsPage /> },
   { path: 'products/create', module: 'Products', element: <ProductCreatePage /> },
   { path: 'products/:productId', module: 'Products', element: <ProductDetailsPage /> },
@@ -137,8 +148,12 @@ const PLACEHOLDER_ROUTES = NAV_ROUTES.filter(
 ).map((route) => ({ path: route.to.replace(/^\//, ''), module: route.module ?? route.label }))
 
 function guardedElement(route) {
-  if (!route.module) return route.element
-  return <ModuleGuard moduleId={route.module}>{route.element}</ModuleGuard>
+  let element = route.element
+  if (route.superAdminOnly) {
+    element = <SuperAdminRoute>{element}</SuperAdminRoute>
+  }
+  if (!route.module) return element
+  return <ModuleGuard moduleId={route.module}>{element}</ModuleGuard>
 }
 
 function renderWorkspacePages() {

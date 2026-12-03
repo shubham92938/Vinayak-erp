@@ -29,7 +29,14 @@ export const NAV_SECTIONS = [
   {
     id: 'users',
     label: 'Users',
-    items: [{ id: 'users-permissions', label: 'Users', to: '/users', icon: ShieldCheck, module: 'Users & Permissions' }],
+    items: [{
+      id: 'users-permissions',
+      label: 'Users',
+      to: '/users',
+      icon: ShieldCheck,
+      module: 'Users & Permissions',
+      superAdminOnly: true,
+    }],
   },
   {
     id: 'products',

@@ -25,11 +25,11 @@ export default function FirmProfilePage() {
   const toast = useToast()
   const [showEdit, setShowEdit] = useState(false)
   const [detailFirm, setDetailFirm] = useState(null)
-  const firm = detailFirm ?? (currentFirm?.id === firmId ? currentFirm : null)
+  const firm = detailFirm ?? (currentFirm && String(currentFirm.id) === String(firmId) ? currentFirm : null)
   const canEdit = Boolean(firm && canEditFirm(currentUser, firmId))
 
   useEffect(() => {
-    if (!currentFirm || currentFirm.id !== firmId) return undefined
+    if (!currentFirm || String(currentFirm.id) !== String(firmId)) return undefined
     let isMounted = true
     getFirm(firmId)
       .then((loaded) => {

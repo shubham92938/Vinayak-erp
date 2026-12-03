@@ -39,7 +39,6 @@ export function useTheme() {
 
 export function useFirmContext() {
   const {
-    firms,
     accessibleFirms,
     liveFirmAccess,
     firmLoading,
@@ -54,7 +53,9 @@ export function useFirmContext() {
     firmVersion,
   } = useAppContext()
   return {
-    firms,
+    // Keep the convenience alias scoped too; consumers should never receive
+    // the local seed catalog as a shortcut around firm authorization.
+    firms: accessibleFirms,
     accessibleFirms,
     liveFirmAccess,
     firmLoading,

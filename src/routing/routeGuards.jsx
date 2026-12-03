@@ -1,6 +1,11 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
-import { canAccessFirm, canViewFirmDetails, hasModulePermission } from '../core/accessControl'
+import {
+  canAccessFirm,
+  canAccessUsers,
+  canViewFirmDetails,
+  hasModulePermission,
+} from '../core/accessControl'
 import { useAuth, useFirmContext } from '../context/hooks'
 import MainLayout from '../layouts/MainLayout/MainLayout'
 
@@ -34,7 +39,7 @@ export function WorkspaceRoute() {
   const { firmId } = useParams()
   const { accessibleFirms, currentFirmId, selectFirm } = useFirmContext()
   const location = useLocation()
-  const firm = accessibleFirms.find((entry) => entry.id === firmId)
+  const firm = accessibleFirms.find((entry) => String(entry.id) === String(firmId))
   const isAllowed = Boolean(currentUser && firm && firm.status !== 'inactive' && canAccessFirm(currentUser, firmId))
 
   useEffect(() => {
@@ -57,7 +62,7 @@ export function FirmProfileRoute() {
   const { firmId } = useParams()
   const { accessibleFirms, currentFirmId, selectFirm } = useFirmContext()
   const location = useLocation()
-  const firm = accessibleFirms.find((entry) => entry.id === firmId)
+  const firm = accessibleFirms.find((entry) => String(entry.id) === String(firmId))
   const isAllowed = Boolean(currentUser && firm && canViewFirmDetails(currentUser, firmId))
 
   useEffect(() => {
@@ -96,6 +101,27 @@ export function LegacyWorkspaceRoute() {
   }
 
   return <MainLayout />
+}
+
+export function SuperAdminRoute({ children }) {
+  const { currentUser } = useAuth()
+  const location = useLocation()
+
+  if (!canAccessUsers(currentUser)) {
+    return (
+      <Navigate
+        to="/home"
+        replace
+        state={{
+          accessDenied: true,
+          message: 'Only Super Admin can access Users and Permissions.',
+          from: location.pathname,
+        }}
+      />
+    )
+  }
+
+  return children
 }
 
 export function ModuleGuard({ moduleId, children }) {

@@ -97,7 +97,7 @@ function normalizeFirmPermissions(value, permissionStrings = []) {
 }
 
 function normalizeFirm(firm) {
-  const id = firm?.id ?? firm?.firmId ?? null
+  const id = firm?.id ?? firm?._id ?? firm?.firmId ?? null
   if (!id) return null
   const name = firm.name ?? 'Firm'
   const parts = String(name).trim().split(/\s+/).filter(Boolean)
@@ -135,6 +135,7 @@ export function normalizeUser(rawUser, topLevelPermissions = null, accessibleFir
   return {
     ...source,
     id: source.id ?? source._id,
+    firmId: source.firmId ?? source.firm?._id ?? source.firm?.id ?? source.firm?.firmId ?? null,
     phone: source.phone ?? '',
     profileImage: source.profileImage ?? source.avatar?.url ?? '',
     lastLogin: source.lastLogin ?? source.lastLoginAt ?? null,

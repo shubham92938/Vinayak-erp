@@ -373,7 +373,7 @@
 /* Print layouts */
 
 .sales-print {
-  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .sales-print__header {
