@@ -121,3 +121,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.payment-in-load-error,
+.payment-in-loading {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.payment-in-load-error {
+  color: #9c3f45;
+  background: #fff2f2;
+  border: 1px solid #f0cccc;
+}
+
+.payment-in-loading {
+  color: #557078;
+  background: #f4f8f8;
+}

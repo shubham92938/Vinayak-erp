@@ -30,7 +30,7 @@ export default function UserMenu() {
   }
 
   return (
-    <Dropdown align="end" menuLabel="User menu" className="user-menu">
+    <Dropdown align="end" menuLabel="User menu" className="user-menu" portal>
       <DropdownTrigger
         variant="ghost"
         className="user-menu__trigger"

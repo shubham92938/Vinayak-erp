@@ -88,6 +88,25 @@
   color: var(--color-text-primary);
 }
 
+.payment-out-load-error,
+.payment-out-loading {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+
+.payment-out-load-error {
+  color: var(--color-danger, #a23b3b);
+  background: var(--color-danger-soft, #fff4f3);
+}
+
+.payment-out-loading {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted, #f7f9f8);
+}
+
 .payment-out-card {
   margin-bottom: 0;
 }

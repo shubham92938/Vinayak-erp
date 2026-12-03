@@ -2,7 +2,6 @@ import {
   BarChart3,
   Building2,
   ClipboardList,
-  FileSpreadsheet,
   FileText,
   Package,
   ReceiptIndianRupee,
@@ -89,11 +88,6 @@ export const NAV_SECTIONS = [
         { id: 'purchase-orders', label: 'Purchase Orders', to: '/purchase-orders', icon: FileText, module: 'Purchase Orders' },
       ],
     }],
-  },
-  {
-    id: 'quotations',
-    label: 'Quotations',
-    items: [{ id: 'quotations', label: 'Quotations', to: '/quotations', icon: FileSpreadsheet, module: 'Quotations' }],
   },
   {
     id: 'finance',

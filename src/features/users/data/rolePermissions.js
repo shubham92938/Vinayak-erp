@@ -12,7 +12,6 @@ export const PERMISSION_MODULES = [
   { id: 'Sales Orders', group: 'Operations' },
   { id: 'Purchases', group: 'Operations' },
   { id: 'Purchase Orders', group: 'Operations' },
-  { id: 'Quotations', group: 'Operations' },
   { id: 'Inventory', group: 'Operations' },
   { id: 'Transactions', group: 'Finance' },
   { id: 'Balance', group: 'Finance' },

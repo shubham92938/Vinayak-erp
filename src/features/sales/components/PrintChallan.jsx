@@ -50,7 +50,9 @@ export default function PrintChallan({ challan }) {
           ))}
         </tbody>
         <tfoot>
-          <tr><td colSpan={3}>Total</td><td className="align-right">{formatMoney(challan.total ?? 0)}</td></tr>
+          <tr><td colSpan={3}>Gross Bill</td><td className="align-right">{formatMoney(challan.grossTotal ?? challan.subtotal ?? 0)}</td></tr>
+          <tr><td colSpan={3}>Subsidy ({challan.subsidyRate ?? 0}%)</td><td className="align-right">− {formatMoney(challan.subsidyAmount ?? 0)}</td></tr>
+          <tr><td colSpan={3}>Customer Payable</td><td className="align-right">{formatMoney(challan.total ?? 0)}</td></tr>
         </tfoot>
       </table>
 

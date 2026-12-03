@@ -471,3 +471,40 @@
     margin-top: 8px;
   }
 }
+
+/* Small-screen repair: preserve the compact reference table inside its own
+   scroll region instead of allowing its desktop columns to widen the page. */
+.recorded-order-items {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.recorded-order-totals__due {
+  color: #b95055;
+}
+
+@media (max-width: 560px) {
+  .recorded-order-page__titlebar {
+    gap: 6px;
+  }
+
+  .recorded-order-page__titlebar h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .recorded-order-card {
+    padding: 8px;
+  }
+
+  .recorded-order-totals {
+    width: min(100%, 280px);
+    padding-inline: 4px;
+  }
+
+  .recorded-order-submit .recorded-primary-button {
+    width: 100%;
+  }
+}

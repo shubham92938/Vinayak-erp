@@ -1024,6 +1024,12 @@
   resize: vertical;
 }
 
+.sales-print-page__readonly-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
 .sales-print-page__controls {
   display: flex;
   align-items: center;
@@ -1095,5 +1101,45 @@
   .sales-print-page__editable-wrap input,
   .sales-print-page__notes textarea {
     border-color: transparent;
+  }
+}
+
+.sales-load-error,
+.sales-loading {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.sales-load-error {
+  color: #9c3f45;
+  background: #fff2f2;
+  border: 1px solid #f0cccc;
+}
+
+.sales-loading {
+  color: #557078;
+  background: #f4f8f8;
+}
+
+.sales-preview__line--subsidy,
+.recorded-invoice-summary--subsidy td:last-child {
+  color: #13825f;
+}
+
+@media (max-width: 700px) {
+  .sales-page .recorded-table__filters {
+    gap: 8px;
+  }
+
+  .sales-page .recorded-table__filters > label {
+    min-width: min(100%, 180px);
+    flex: 1 1 150px;
+  }
+
+  .recorded-invoice-details__header {
+    min-height: 50px;
+    padding-inline: 12px;
   }
 }

@@ -224,15 +224,12 @@ function DocumentSection() {
   const toast = useToast()
 
   return (
-    <SettingsCard title="Document Settings" subtitle="Invoice, quotation and purchase order numbering">
+    <SettingsCard title="Document Settings" subtitle="Invoice, sales order, and purchase order numbering">
       <form className="settings-form" onSubmit={(event) => { event.preventDefault(); toast.success('Document settings saved.') }} noValidate>
         <FormSection>
           <FormGrid>
             <FormField label="Invoice Prefix">
               <FormInput defaultValue="INV" aria-label="Invoice prefix" />
-            </FormField>
-            <FormField label="Quotation Prefix">
-              <FormInput defaultValue="QUOT" aria-label="Quotation prefix" />
             </FormField>
             <FormField label="Sales Order Prefix">
               <FormInput defaultValue="SO" aria-label="Sales order prefix" />

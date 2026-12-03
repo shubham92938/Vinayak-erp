@@ -95,11 +95,6 @@ export const STABILITY_SALES_ORDERS = [
   { id: 'stability-order-002', firmId: SVA_FIRM_ID, number: 'SO-STABILITY-002', customerId: 'stability-customer-002', customerName: 'Kannu Agritech', orderDate: '2026-11-20T11:00:00Z', expectedDelivery: '2026-11-25', items: [{ productId: 'stability-prod-004', qty: 20, price: 280, taxPct: 18 }], discount: 0, subtotal: 5600, taxTotal: 1008, total: 6608, advance: 6608, paymentMode: 'Cash', status: 'Completed', fulfilledQty: 20, fulfilledItems: [{ productId: 'stability-prod-004', qty: 20 }], notes: 'Stability-test order' },
 ]
 
-export const STABILITY_QUOTATIONS = [
-  { id: 'stability-quotation-001', firmId: SVA_FIRM_ID, number: 'QUOT-STABILITY-001', customerId: 'stability-customer-003', customerName: 'National Machinery', date: '2026-11-23T10:00:00Z', expiryDate: '2026-12-07T10:00:00Z', items: [{ productId: 'stability-prod-008', qty: 12, price: 650 }], discount: 0, subtotal: 7800, taxTotal: 1404, total: 9204, status: 'Sent' },
-  { id: 'stability-quotation-002', firmId: SVA_FIRM_ID, number: 'QUOT-STABILITY-002', customerId: 'stability-customer-001', customerName: 'Rajesh Patel', date: '2026-11-17T10:00:00Z', expiryDate: '2026-12-01T10:00:00Z', items: [{ productId: 'stability-prod-004', qty: 20, price: 280 }], discount: 0, subtotal: 5600, taxTotal: 1008, total: 6608, status: 'Accepted' },
-]
-
 export const STABILITY_STOCK_MOVEMENTS = [
   { id: 'stability-stock-001', firmId: SVA_FIRM_ID, productId: 'stability-prod-001', type: 'stock-in', qty: 100, unit: 'mtr', reference: 'GRN-STABILITY-001', reason: 'Opening stock fixture', previousStock: 0, newStock: 100, date: '2026-11-01T09:00:00Z' },
   { id: 'stability-stock-002', firmId: SVA_FIRM_ID, productId: 'stability-prod-003', type: 'stock-out', qty: 8, unit: 'pcs', reference: 'INV-STABILITY-001', reason: 'Opening stock fixture', previousStock: 8, newStock: 0, date: '2026-11-21T12:00:00Z' },

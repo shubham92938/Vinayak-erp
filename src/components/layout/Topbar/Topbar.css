@@ -174,3 +174,19 @@
     height: 32px;
   }
 }
+
+@media (max-width: 380px) {
+  .app-topbar {
+    gap: 1px;
+    padding-inline: 6px;
+  }
+
+  .app-topbar__start,
+  .app-topbar__end {
+    gap: 0;
+  }
+
+  .topbar-theme-toggle {
+    display: none;
+  }
+}

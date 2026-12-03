@@ -1,7 +1,11 @@
 import axios from 'axios'
 
 const configuredApiUrl = String(import.meta.env.VITE_API_URL ?? '').trim()
-const apiOrigin = (configuredApiUrl || 'http://localhost:5000').replace(/\/+$/, '')
+// Development keeps the local backend convenience default. In production we
+// never point a deployed build at localhost: use the configured Render/API
+// origin, or same-origin /api/v1 when the hosting layer proxies the backend.
+const sameOrigin = typeof window !== 'undefined' ? window.location.origin : ''
+const apiOrigin = (configuredApiUrl || (import.meta.env.PROD ? sameOrigin : 'http://localhost:5000')).replace(/\/+$/, '')
 const apiBaseUrl = apiOrigin.endsWith('/api/v1') ? apiOrigin : `${apiOrigin}/api/v1`
 
 let accessToken = null

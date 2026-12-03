@@ -324,30 +324,6 @@ function amountsForOrderAdvance(product, qty) {
   return round(product.sellingPrice * qty * 0.25)
 }
 
-export const DEMO_QUOTATIONS = FIRMS.flatMap((firm) => {
-  const products = getFirmProducts(firm.key)
-  const customer = getFirmCustomers(firm.key)[2]
-  return [1, 2].map((index) => {
-    const items = [makeLine(products[index === 1 ? 4 : 2], index === 1 ? 8 : 14)]
-    const amounts = totals(items)
-    return {
-      id: `${firm.key}-quotation-${String(index).padStart(3, '0')}`,
-      number: `${firm.code}-QUOT-${String(index).padStart(4, '0')}`,
-      customerId: customer.id,
-      customerName: customer.name,
-      date: `2026-11-${String(5 + index).padStart(2, '0')}T10:00:00Z`,
-      expiryDate: `2026-12-${String(5 + index).padStart(2, '0')}T10:00:00Z`,
-      items,
-      discount: 0,
-      subtotal: amounts.subtotal,
-      taxTotal: amounts.taxTotal,
-      total: amounts.total,
-      status: index === 1 ? 'Sent' : 'Accepted',
-      firmId: firm.id,
-    }
-  })
-})
-
 export const DEMO_EXPENSES = FIRMS.flatMap((firm, firmIndex) => [
   {
     id: `${firm.key}-expense-001`,

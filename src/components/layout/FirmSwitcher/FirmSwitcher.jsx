@@ -27,7 +27,7 @@ export default function FirmSwitcher() {
   }
 
   return (
-    <Dropdown align="end" menuLabel="Switch firm" className="firm-switcher">
+    <Dropdown align="end" menuLabel="Switch firm" className="firm-switcher" portal>
       <DropdownTrigger
         variant="ghost"
         className="firm-switcher__trigger"

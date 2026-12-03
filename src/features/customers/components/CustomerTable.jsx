@@ -2,9 +2,9 @@ import { useMemo } from 'react'
 import { DataTable } from '../../../components/data-table'
 import { ActionMenu, Badge, Button, Select } from '../../../components/ui'
 import { DateRangeFilter } from '../../../components/filters'
-import { getFirmLabel } from '../utils/customerUtils'
-import { formatMoney } from '../utils/customerUtils'
+import { getInitials, formatMoney } from '../utils/customerUtils'
 import { CUSTOMER_TYPES, CUSTOMER_STATUSES } from '../utils/customerUtils'
+import { getFarmerSubsidyRate } from '../../../core/farmerSubsidy'
 import { downloadCsv } from '../../../utils/csv'
 import { getCustomerFields, getCustomersCsvRows } from '../services/customerService'
 
@@ -30,77 +30,53 @@ export default function CustomerTable({
         id: 'initials',
         header: 'Customer',
         sortable: false,
-        width: '80px',
+        width: '74px',
         cell: (customer) => (
-          <div className="customers-initials" style={{ backgroundColor: 'var(--color-blue-soft)', color: 'var(--color-blue-hover)' }}>
-            {customer.initials ?? customer.code?.slice(0, 4)}
+          <div className="customers-initials" aria-hidden="true">
+            {getInitials(customer.name)}
           </div>
         ),
       },
-      {
-        id: 'name',
-        header: 'Name',
-        accessor: 'name',
-        minWidth: '200px',
-      },
-      {
-        id: 'code',
-        header: 'Code',
-        accessor: 'code',
-        width: '90px',
-      },
+      { id: 'name', header: 'Name', accessor: 'name', minWidth: '180px' },
       {
         id: 'customerType',
-        header: 'Type',
+        header: 'Farmer Type',
         accessor: 'customerType',
-        width: '130px',
+        width: '145px',
         cell: (customer) => <Badge variant="info" size="sm">{customer.customerType}</Badge>,
       },
+      { id: 'phone', header: 'Phone', accessor: 'phone', width: '135px' },
+      { id: 'address', header: 'Address', accessor: 'address', minWidth: '220px' },
       {
-        id: 'contact',
-        header: 'Contact Person',
-        accessor: 'contactPerson',
-        width: '170px',
+        id: 'landAreaHectares',
+        header: 'Land (ha)',
+        accessor: 'landAreaHectares',
+        width: '90px',
+        align: 'right',
+        cell: (customer) => customer.landAreaHectares === '' || customer.landAreaHectares == null ? '—' : customer.landAreaHectares,
       },
       {
-        id: 'phone',
-        header: 'Phone',
-        accessor: 'phone',
-        width: '120px',
-      },
-      {
-        id: 'email',
-        header: 'Email',
-        accessor: 'email',
-        width: '180px',
-      },
-      {
-        id: 'city',
-        header: 'City',
-        accessor: 'city',
-        width: '110px',
+        id: 'subsidyRate',
+        header: 'Subsidy',
+        accessor: (customer) => getFarmerSubsidyRate(customer.customerType),
+        width: '90px',
+        align: 'right',
+        cell: (customer) => `${getFarmerSubsidyRate(customer.customerType)}%`,
       },
       {
         id: 'balance',
-        header: 'Outstanding Balance',
-        accessor: (customer) => customer.openingBalance ?? 0,
-        width: '150px',
+        header: 'Outstanding',
+        accessor: (customer) => customer.currentBalance ?? customer.openingBalance ?? 0,
+        width: '125px',
         align: 'right',
-        cell: (customer) => <span className="customers-money">{formatMoney(customer.openingBalance)}</span>,
+        cell: (customer) => <span className="customers-money">{formatMoney(customer.currentBalance ?? customer.openingBalance)}</span>,
       },
       {
         id: 'status',
         header: 'Status',
         accessor: 'status',
-        width: '110px',
+        width: '95px',
         cell: (customer) => <Badge variant={STATUS_BADGE_VARIANTS[customer.status] ?? 'neutral'} size="sm">{customer.status}</Badge>,
-      },
-      {
-        id: 'firm',
-        header: 'Firm',
-        accessor: (customer) => getFirmLabel(customer.firmId),
-        width: '150px',
-        cell: (customer) => <span className="customers-firm">{getFirmLabel(customer.firmId)}</span>,
       },
       {
         id: 'actions',
@@ -138,9 +114,9 @@ export default function CustomerTable({
         getRowId={(customer) => customer.id}
         search={filters.query}
         onSearchChange={(query) => onFiltersChange({ query })}
-        searchPlaceholder="Search name, code or phone..."
+        searchPlaceholder="Search name, address or phone..."
         searchLabel="Search customers"
-        minWidth={1050}
+        minWidth={1060}
         filtersActive={isFiltered}
         onClearFilters={onClearFilters}
         filter={(customer) =>
@@ -151,19 +127,24 @@ export default function CustomerTable({
         }
         selectable
         initialPageSize={10}
-        actions={
-          <Button variant="secondary" size="sm" onClick={() => downloadCsv({ filename: 'vinayak-customers.csv', columns: getCustomerFields().map((field) => ({ key: field.key, label: field.label })), rows: getCustomersCsvRows(customers) })} disabled={!canExport}>
+        actions={(
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => downloadCsv({ filename: 'vinayak-customers.csv', columns: getCustomerFields().map((field) => ({ key: field.key, label: field.label })), rows: getCustomersCsvRows(customers) })}
+            disabled={!canExport}
+          >
             Export CSV
           </Button>
-        }
-        filters={
+        )}
+        filters={(
           <div className="customers-filters">
             <Select
-              label="Customer Type"
+              label="Farmer Type"
               options={CUSTOMER_TYPES}
               value={filters.customerType}
               onChange={(event) => onFiltersChange({ customerType: event.target.value })}
-              aria-label="Filter by type"
+              aria-label="Filter by farmer type"
             />
             <Select
               label="Status"
@@ -178,7 +159,7 @@ export default function CustomerTable({
               onChange={({ start, end }) => onFiltersChange({ fromDate: start ?? '', toDate: end ?? '' })}
             />
           </div>
-        }
+        )}
       />
     </div>
   )

@@ -5,6 +5,7 @@ import { getProducts, updateProductQuantity } from '../features/products/service
 import { DEFAULT_FIRM_ID } from '../config/firms'
 import { getActiveFirmId } from './firmContextStore'
 import { nextNumber } from './numbers'
+import { calculateSubsidy, getFarmerSubsidyRate, normalizeFarmerType } from './farmerSubsidy'
 import { isStabilityModeEnabled } from './stabilityMode'
 import { STABILITY_SALES_ORDERS } from './stabilityData'
 import { DEMO_SALES_ORDERS } from './demoData'
@@ -12,6 +13,7 @@ import { DEMO_SALES_ORDERS } from './demoData'
 export const mockSalesOrders = (isStabilityModeEnabled() ? STABILITY_SALES_ORDERS : DEMO_SALES_ORDERS)
   .map((order) => ({
     ...order,
+    farmerType: normalizeFarmerType(order.farmerType ?? order.buyerType ?? order.customerType),
     items: order.items.map((item) => ({ ...item })),
     fulfilledItems: (order.fulfilledItems ?? []).map((item) => ({ ...item })),
   }))
@@ -59,7 +61,17 @@ export function createSalesOrder(data) {
   const items = data.items.map((item) => ({ ...item }))
   const subtotal = items.reduce((sum, item) => sum + Number(item.qty ?? 0) * Number(item.price ?? 0), 0)
   const taxTotal = items.reduce((sum, item) => sum + (Number(item.qty ?? 0) * Number(item.price ?? 0) * Number(item.taxPct ?? 18)) / 100, 0)
-  const advance = Math.max(0, Number(data.advance ?? 0))
+  const documentDiscount = Math.max(0, Number(data.discount ?? 0))
+  const farmerType = normalizeFarmerType(data.farmerType ?? data.buyerType)
+  const subsidy = calculateSubsidy({
+    subtotal: Math.max(0, subtotal - documentDiscount),
+    taxTotal,
+    farmerType,
+    subsidyRate: data.subsidyRate ?? getFarmerSubsidyRate(farmerType),
+    subsidyAmount: data.subsidyAmount,
+  })
+  const grossTotal = Math.max(0, subtotal + taxTotal - documentDiscount)
+  const advance = Math.min(subsidy.payable, Math.max(0, Number(data.advance ?? 0)))
   const order = {
     id: nextId('SO'),
     number: nextNumber('SO'),
@@ -68,10 +80,15 @@ export function createSalesOrder(data) {
     orderDate: data.orderDate ?? data.date ?? new Date().toISOString(),
     expectedDelivery: data.expectedDelivery ?? '',
     items,
-    discount: Number(data.discount ?? 0),
+    discount: documentDiscount,
     subtotal,
     taxTotal,
-    total: subtotal + taxTotal - Number(data.discount ?? 0),
+    grossTotal,
+    subsidyRate: subsidy.rate,
+    subsidyAmount: subsidy.amount,
+    farmerType,
+    total: subsidy.payable,
+    due: Math.max(0, subsidy.payable - advance),
     advance,
     paymentMode: data.paymentMode ?? data.paymentType ?? '',
     saleType: data.saleType ?? data.orderType ?? 'Retail',
