@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
-import * as userService from '../services/userService'
-import { filterUsers, getActivityForUser } from '../utils/userUtils'
-import { useAppContext } from '../../../context/hooks'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAppContext, useFirmContext } from '../../../context/hooks'
 import {
   canAccessFirm,
   canAccessRecord,
   getUserAccessPolicy,
   hasModulePermission,
 } from '../../../core/accessControl'
+import * as userApiService from '../services/userApiService'
+import { filterUsers, getActivityForUser } from '../utils/userUtils'
 
 const initialFilters = { search: '', firmId: 'all', role: 'all', status: 'all' }
 
@@ -62,15 +62,37 @@ function constrainAccessPolicy(currentUser, accessPolicy = {}) {
 
 export function useUsers() {
   const { currentUser, userVersion } = useAppContext()
-  const [allUsers, setAllUsers] = useState(() => userService.getUsers())
+  const { currentFirmId } = useFirmContext()
+  const [allUsers, setAllUsers] = useState([])
   const [filters, setFilters] = useState(initialFilters)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  const refresh = useCallback(async () => {
+    if (!currentFirmId || !currentUser) {
+      setAllUsers([])
+      return []
+    }
+
+    setLoading(true)
+    try {
+      const users = await userApiService.listFirmUsers(currentFirmId)
+      setAllUsers(users)
+      setError(null)
+      return users
+    } catch (cause) {
+      setError(cause)
+      return []
+    } finally {
+      setLoading(false)
+    }
+  }, [currentFirmId, currentUser])
 
   useEffect(() => {
-    // The context version changes when a user or permission record is updated.
-    // Refreshing here keeps every open users view on the same mock collection.
+    // The request synchronizes this view with the active backend firm.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAllUsers(userService.getUsers())
-  }, [userVersion])
+    refresh()
+  }, [refresh, userVersion])
 
   const scopedUsers = useMemo(
     () => allUsers.filter((user) => canSeeUser(currentUser, user)),
@@ -78,66 +100,82 @@ export function useUsers() {
   )
   const visibleUsers = filterUsers(scopedUsers, filters)
 
-  const saveUser = (userId, userData) => {
-    const existing = userService.getUserById(userId)
-    const canEdit = currentUser?.role === 'super_admin' || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
-    if (!canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
+  const replaceUser = (updated) => {
+    if (!updated) return null
+    setAllUsers((current) => current.some((user) => user.id === updated.id)
+      ? current.map((user) => user.id === updated.id ? updated : user)
+      : [updated, ...current])
+    setError(null)
+    return updated
+  }
+
+  const saveUser = async (userId, userData) => {
+    const existing = allUsers.find((user) => user.id === userId)
+    const canEdit = currentUser?.role === 'super_admin'
+      || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
+    if (!currentFirmId || !canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
     if (currentUser.role !== 'super_admin' && (existing.role === 'super_admin' || userData.role === 'super_admin')) return null
 
-    const nextData =
-      currentUser.role === 'super_admin'
-        ? userData
-        : { ...userData, firmId: currentUser.firmId }
-    const user = userService.saveUser(userId, nextData)
-    if (user) setAllUsers(userService.getUsers())
-    return user
+    const nextData = currentUser.role === 'super_admin'
+      ? userData
+      : { ...userData, firmId: currentUser.firmId }
+    const updated = await userApiService.updateFirmUser(currentFirmId, userId, nextData)
+    return replaceUser(updated)
   }
 
-  const createUser = (userData) => {
-    if (!hasModulePermission(currentUser, 'Users & Permissions', 'create')) return null
+  const createUser = async (userData) => {
+    if (!currentFirmId || !hasModulePermission(currentUser, 'Users & Permissions', 'create')) return null
     if (currentUser.role !== 'super_admin' && userData.role === 'super_admin') return null
-    const nextData =
-      currentUser.role === 'super_admin'
-        ? userData
-        : { ...userData, firmId: currentUser.firmId }
-    const canCreate = currentUser?.role === 'super_admin'
-      || (nextData.firmId && canAccessRecord(currentUser, { firmId: nextData.firmId }, 'Users & Permissions', 'create'))
-    if (!canCreate) return null
-    const user = userService.createUser(nextData)
-    setAllUsers(userService.getUsers())
-    return user
+    const nextData = currentUser.role === 'super_admin'
+      ? userData
+      : { ...userData, firmId: currentUser.firmId }
+    const user = await userApiService.createFirmUser(currentFirmId, nextData)
+    return replaceUser(user)
   }
 
-  const deleteUser = (userId) => {
-    const existing = userService.getUserById(userId)
-    const canDelete = currentUser?.role === 'super_admin' || canAccessRecord(currentUser, existing, 'Users & Permissions', 'delete')
-    if (!canSeeUser(currentUser, existing) || !canDelete || !hasModulePermission(currentUser, 'Users & Permissions', 'delete')) return null
-    userService.deleteUser(userId)
-    setAllUsers(userService.getUsers())
+  const deleteUser = async (userId) => {
+    const existing = allUsers.find((user) => user.id === userId)
+    const canDelete = currentUser?.role === 'super_admin'
+      || canAccessRecord(currentUser, existing, 'Users & Permissions', 'delete')
+    if (!currentFirmId || !canSeeUser(currentUser, existing) || !canDelete || !hasModulePermission(currentUser, 'Users & Permissions', 'delete')) return null
+    await userApiService.deleteFirmUser(currentFirmId, userId)
+    setAllUsers((current) => current.filter((user) => user.id !== userId))
+    setError(null)
     return userId
   }
 
-  const toggleUserStatus = (userId) => {
-    const existing = userService.getUserById(userId)
-    const canEdit = currentUser?.role === 'super_admin' || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
-    if (!canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
-    const user = userService.toggleUserStatus(userId)
-    setAllUsers(userService.getUsers())
-    return user
+  const toggleUserStatus = async (userId) => {
+    const existing = allUsers.find((user) => user.id === userId)
+    const canEdit = currentUser?.role === 'super_admin'
+      || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
+    if (!currentFirmId || !canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
+    const updated = await userApiService.updateFirmUserStatus(
+      currentFirmId,
+      userId,
+      existing.status === 'active' ? 'inactive' : 'active',
+    )
+    return replaceUser(updated)
   }
 
-  const saveRolePermissions = (userId, modulePermissions, accessPolicy) => {
-    const existing = userService.getUserById(userId)
-    const canEdit = currentUser?.role === 'super_admin' || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
-    if (!canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
+  const saveRolePermissions = async (userId, modulePermissions, accessPolicy) => {
+    const existing = allUsers.find((user) => user.id === userId)
+    const canEdit = currentUser?.role === 'super_admin'
+      || canAccessRecord(currentUser, existing, 'Users & Permissions', 'edit')
+    if (!currentFirmId || !canSeeUser(currentUser, existing) || !canEdit || !hasModulePermission(currentUser, 'Users & Permissions', 'edit')) return null
+
     const constrainedPolicy = constrainAccessPolicy(currentUser, accessPolicy)
-    const user = userService.saveRolePermissions(userId, constrainedPolicy.modules, constrainedPolicy)
-    setAllUsers(userService.getUsers())
-    return user
+    const updated = await userApiService.updateFirmUserPermissions(currentFirmId, userId, {
+      ...existing,
+      permissions: modulePermissions,
+      firmPermissions: constrainedPolicy.firmPermissions,
+      dataPermissions: constrainedPolicy.dataPermissions,
+      firmAccessIds: constrainedPolicy.firmAccessIds,
+    })
+    return replaceUser(updated)
   }
 
   const getVisibleUserById = (userId) => {
-    const user = userService.getUserById(userId)
+    const user = allUsers.find((entry) => entry.id === userId)
     return canSeeUser(currentUser, user) ? user : null
   }
 
@@ -146,6 +184,9 @@ export function useUsers() {
     allUsers: scopedUsers,
     filters,
     setFilters,
+    loading,
+    error,
+    refresh,
     saveUser,
     createUser,
     deleteUser,

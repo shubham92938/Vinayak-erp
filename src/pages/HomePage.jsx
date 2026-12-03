@@ -6,7 +6,6 @@ import ThemeToggle from '../components/theme/ThemeToggle'
 import { Button, Input, useToast } from '../components/ui'
 import { getFirmId } from '../config/firms'
 import { canCreateFirm } from '../core/accessControl'
-import { createFirmWithAdmin } from '../core/firmStore'
 import { useAuth, useFirmContext } from '../context/hooks'
 import FirmForm from './FirmForm'
 import './HomePage.css'
@@ -72,8 +71,8 @@ export default function HomePage() {
   const location = useLocation()
   const toast = useToast()
   const { currentUser, logout } = useAuth()
-  const { accessibleFirms, liveFirmAccess, selectFirm } = useFirmContext()
-  const canCreateDemoFirm = !liveFirmAccess && canCreateFirm(currentUser)
+  const { accessibleFirms, createFirmWithAdmin, firmLoadError, firmLoading, selectFirm } = useFirmContext()
+  const canCreateFirmAccount = canCreateFirm(currentUser)
   const [search, setSearch] = useState('')
   const [showCreateForm, setShowCreateForm] = useState(false)
 
@@ -141,9 +140,9 @@ export default function HomePage() {
             <h1>Your Workspaces</h1>
             <p className="firm-home__description">Manage and access your business firms.</p>
           </div>
-          {canCreateDemoFirm && (
-            <Button leadingIcon={<Plus size={16} />} onClick={() => setShowCreateForm(true)}>
-              Create New Firm
+          {canCreateFirmAccount && (
+            <Button leadingIcon={<Plus size={16} />} onClick={() => setShowCreateForm(true)} disabled={firmLoading}>
+              {firmLoading ? 'Loading firms…' : 'Create New Firm'}
             </Button>
           )}
         </div>
@@ -160,6 +159,11 @@ export default function HomePage() {
           />
           <span className="firm-home__count"><CheckCircle2 size={14} aria-hidden="true" /> Total Firms: {accessibleFirms.length}</span>
         </div>
+        {firmLoadError && (
+          <p className="login-form__error" role="alert">
+            {firmLoadError.message ?? 'Unable to refresh firms. The last available firm list is still shown.'}
+          </p>
+        )}
 
         {visibleFirms.length > 0 ? (
           <div className="firm-card-grid">
@@ -177,7 +181,7 @@ export default function HomePage() {
             <span className="firm-home__empty-icon"><BriefcaseBusiness size={22} aria-hidden="true" /></span>
             <h2>{accessibleFirms.length === 0 ? 'Waiting for firm access' : 'No firms found'}</h2>
             <p>{accessibleFirms.length === 0 ? 'Your account is ready. Ask a Super Admin to grant you access to a firm.' : 'Try a different search term.'}</p>
-            {canCreateDemoFirm && accessibleFirms.length === 0 && (
+            {canCreateFirmAccount && accessibleFirms.length === 0 && (
               <Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => setShowCreateForm(true)}>Create New Firm</Button>
             )}
           </section>

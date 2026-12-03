@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, CircleAlert, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../../context/hooks'
 import { canAccessRecord, hasModulePermission } from '../../../core/accessControl'
-import { Button, ConfirmDialog, Modal, Select, useToast } from '../../../components/ui'
+import { Button, ConfirmDialog, Loader, Modal, Select, useToast } from '../../../components/ui'
 import UserTable from '../components/UserTable'
 import UserForm from '../components/UserForm'
 import { useUsers } from '../hooks/useUsers'
@@ -20,7 +20,17 @@ export default function UsersPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const { currentUser } = useAuth()
-  const { users, filters, setFilters, toggleUserStatus, deleteUser, createUser, saveUser } = useUsers()
+  const {
+    users,
+    filters,
+    setFilters,
+    toggleUserStatus,
+    deleteUser,
+    createUser,
+    saveUser,
+    loading,
+    error,
+  } = useUsers()
   const canCreateUsers = hasModulePermission(currentUser, 'Users & Permissions', 'create')
   const canEditUsers = hasModulePermission(currentUser, 'Users & Permissions', 'edit')
   const canDeleteUsers = hasModulePermission(currentUser, 'Users & Permissions', 'delete')
@@ -59,31 +69,40 @@ export default function UsersPage() {
     })
   }
 
-  const confirmBulkAction = () => {
+  const confirmBulkAction = async () => {
     if (!canEditUsers || !confirmBulkState) return
     const editableUsers = confirmBulkState.users.filter(canEditUser)
-    editableUsers.forEach((user) => toggleUserStatus(user.id))
-    if (editableUsers.length > 0) toast.success(`Updated ${editableUsers.length} user(s)`)
-    setConfirmBulkState(null)
+    try {
+      await Promise.all(editableUsers.map((user) => toggleUserStatus(user.id)))
+      if (editableUsers.length > 0) toast.success(`Updated ${editableUsers.length} user(s)`)
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not update the selected users')
+    } finally {
+      setConfirmBulkState(null)
+    }
   }
 
-  const handleStatusChange = (userId, status) => {
+  const handleStatusChange = async (userId, status) => {
     const user = users.find((current) => current.id === userId)
     if (!user || !canEditUser(user)) return
-    const updated = saveUser(userId, { ...user, status })
-    if (updated) toast.success(status === 'active' ? 'User activated' : 'User deactivated')
+    try {
+      const updated = await saveUser(userId, { ...user, status })
+      if (updated) toast.success(status === 'active' ? 'User activated' : 'User deactivated')
+    } catch (cause) {
+      toast.error(cause?.message ?? 'Could not update the user')
+    }
   }
 
-  const handleSaveUser = (user) => {
+  const handleSaveUser = async (user) => {
     if (formState?.mode === 'add') {
       if (!canCreateUsers) throw new Error('You do not have permission to create users')
-      const created = createUser(user)
+      const created = await createUser(user)
       if (!created) throw new Error('Could not create user')
       toast.success('User created')
     } else {
       const existing = users.find((current) => current.id === user.id)
       if (!existing || !canEditUser(existing)) throw new Error('You do not have permission to edit this user')
-      const updated = saveUser(user.id, user)
+      const updated = await saveUser(user.id, user)
       if (!updated) throw new Error('Could not update user')
       toast.success('User updated')
     }
@@ -137,6 +156,8 @@ export default function UsersPage() {
         </div>
       </header>
 
+      {loading && <Loader fullPage label="Loading users" showLabel />}
+      {error && <p className="login-form__error" role="alert">{error.message}</p>}
       <UserTable
         users={users}
         filters={filters}
@@ -144,7 +165,10 @@ export default function UsersPage() {
         onClearFilters={clearFilters}
         onRowView={(id) => navigate(`/users/${id}`)}
         onRowEdit={(id) => setFormState({ mode: 'edit', id })}
-        onRowChangeRole={(id) => setFormState({ mode: 'changeRole', id })}
+        onRowChangeRole={(id) => {
+          const user = users.find((current) => current.id === id)
+          setFormState({ mode: 'changeRole', id, role: user?.role ?? 'viewer' })
+        }}
         onRowActivate={(id) => {
           const user = users.find((current) => current.id === id)
           if (user?.status === 'inactive' && canEditUser(user)) toggleUserStatus(id)
@@ -184,13 +208,18 @@ export default function UsersPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setFormState(null)}>Cancel</Button>
-            <Button variant="primary" disabled={!formState?.id || !canEditUser(users.find((u) => u.id === formState?.id))} onClick={() => {
+            <Button variant="primary" disabled={!formState?.id || !canEditUser(users.find((u) => u.id === formState?.id))} onClick={async () => {
               const user = users.find((u) => u.id === formState?.id)
-              if (user && formState && canEditUser(user)) {
-                const updated = saveUser(user.id, { ...user, role: formState.role })
-                if (updated) toast.success('Role updated')
+              try {
+                if (user && formState && canEditUser(user)) {
+                  const updated = await saveUser(user.id, { ...user, role: formState.role })
+                  if (updated) toast.success('Role updated')
+                }
+              } catch (cause) {
+                toast.error(cause?.message ?? 'Could not update the role')
+              } finally {
+                setFormState(null)
               }
-              setFormState(null)
             }}>Save Role</Button>
           </>
         }
@@ -222,12 +251,17 @@ export default function UsersPage() {
       <ConfirmDialog
         open={confirmState?.type === 'delete'}
         onClose={() => setConfirmState(null)}
-        onConfirm={() => {
-          if (confirmState?.user && canDeleteUser(confirmState.user)) {
-            const deleted = deleteUser(confirmState.user.id)
-            if (deleted) toast.success('User deleted')
+        onConfirm={async () => {
+          try {
+            if (confirmState?.user && canDeleteUser(confirmState.user)) {
+              const deleted = await deleteUser(confirmState.user.id)
+              if (deleted) toast.success('User deleted')
+            }
+          } catch (cause) {
+            toast.error(cause?.message ?? 'Could not delete the user')
+          } finally {
+            setConfirmState(null)
           }
-          setConfirmState(null)
         }}
         title="Delete user?"
         description={`${confirmState?.user?.name} will be permanently removed from the user list.`}

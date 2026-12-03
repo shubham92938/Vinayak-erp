@@ -16,7 +16,6 @@ import {
   isFirmIdAvailable,
   isFirmNameAvailable,
 } from '../core/firmStore'
-import { getUsers } from '../features/users/services/userService'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^(?:\+91[\s-]?)?[6-9]\d{9}$/
@@ -42,7 +41,7 @@ const STATUS_OPTIONS = [
 
 function getInitialForm(firm) {
   return {
-    firmId: getFirmId(firm) ?? '',
+    code: firm?.code ?? getFirmId(firm) ?? '',
     name: firm?.name ?? '',
     businessType: firm?.businessType ?? firm?.entity ?? '',
     contactPerson: firm?.contactPerson ?? '',
@@ -83,7 +82,7 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
 
   const validate = () => {
     const nextErrors = {}
-    const firmId = form.firmId.trim().toLowerCase()
+    const code = form.code.trim().toLowerCase()
     const name = form.name.trim()
     const email = form.email.trim().toLowerCase()
     const phone = form.phone.trim().replace(/[\s-]/g, '')
@@ -92,9 +91,10 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
     else if (name.length < 2) nextErrors.name = 'Firm name must be at least 2 characters'
     else if (!isFirmNameAvailable(name, firm?.id ?? null)) nextErrors.name = 'This firm name is already in use'
 
-    if (!firmId) nextErrors.firmId = 'Unique Firm ID is required'
-    else if (!FIRM_ID_PATTERN.test(firmId)) nextErrors.firmId = 'Use lowercase letters, numbers and hyphens only'
-    else if (!isFirmIdAvailable(firmId, firm?.id ?? null)) nextErrors.firmId = 'This Firm ID is already in use'
+    if (!code) nextErrors.code = 'Firm code is required'
+    else if (!FIRM_ID_PATTERN.test(code)) nextErrors.code = 'Use lowercase letters, numbers and hyphens only'
+    else if (code.length > 20) nextErrors.code = 'Firm code must be 20 characters or fewer'
+    else if (!isEditing && !isFirmIdAvailable(code, firm?.id ?? null)) nextErrors.code = 'This firm code is already in use'
 
     if (!form.businessType) nextErrors.businessType = 'Business type is required'
     if (!form.contactPerson.trim()) nextErrors.contactPerson = 'Contact person is required'
@@ -124,7 +124,7 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
       if (!admin.name.trim()) nextErrors.adminname = 'Admin name is required'
       if (!admin.email.trim()) nextErrors.adminemail = 'Admin login ID / email is required'
       else if (!EMAIL_PATTERN.test(admin.email.trim())) nextErrors.adminemail = 'Enter a valid admin email address'
-      else if (getUsers().some((user) => user.email?.toLowerCase() === admin.email.trim().toLowerCase())) nextErrors.adminemail = 'This login ID is already in use'
+
       if (!admin.password) nextErrors.adminpassword = 'Initial password is required'
       else if (admin.password.length < 6) nextErrors.adminpassword = 'Password must be at least 6 characters'
       if (!admin.confirmPassword) nextErrors.adminconfirmPassword = 'Confirm the initial password'
@@ -147,8 +147,9 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
     try {
       const firmData = {
         ...form,
-        firmId: form.firmId.trim().toLowerCase(),
-        id: form.firmId.trim().toLowerCase(),
+        code: form.code.trim().toLowerCase(),
+        firmId: form.code.trim().toLowerCase(),
+        id: form.code.trim().toLowerCase(),
         initials: getFirmInitials(form.name),
         name: form.name.trim(),
         businessType: form.businessType,
@@ -175,6 +176,11 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
       toast.success(isEditing ? 'Firm details updated' : 'Firm and initial admin created')
       onClose()
     } catch (error) {
+      const fieldErrors = (error?.details ?? []).reduce((current, detail) => {
+        const field = detail.field === 'pincode' ? 'pinCode' : detail.field === 'gstin' ? 'gstNumber' : detail.field
+        return field ? { ...current, [field]: detail.message } : current
+      }, {})
+      if (Object.keys(fieldErrors).length > 0) setErrors((current) => ({ ...current, ...fieldErrors }))
       toast.error(error?.message ?? 'Could not save the firm')
     } finally {
       setIsSubmitting(false)
@@ -203,8 +209,8 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
             <FormField label="Firm Name" error={errors.name} required>
               <FormInput value={form.name} onChange={updateFirmField('name')} placeholder="e.g. Vinayak Enterprises" />
             </FormField>
-            <FormField label="Unique Firm ID" error={errors.firmId} hint={isEditing ? 'Firm IDs identify data ownership and cannot be changed to an existing ID.' : 'Lowercase letters, numbers and hyphens.'} required>
-              <FormInput value={form.firmId} onChange={updateFirmField('firmId')} placeholder="vinayak-enterprises" disabled={isEditing} />
+            <FormField label="Firm Code" error={errors.code} hint={isEditing ? 'The backend-generated Firm ID is separate from this unique code.' : 'Lowercase letters, numbers and hyphens; it is stored uppercase by the backend.'} required>
+              <FormInput value={form.code} onChange={updateFirmField('code')} placeholder="vinayak" disabled={isEditing} />
             </FormField>
             <FormField label="Business Type" error={errors.businessType} required>
               <FormSelect value={form.businessType} onChange={updateFirmField('businessType')} options={BUSINESS_TYPES} placeholder="Select business type" />
@@ -243,7 +249,7 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
         </FormSection>
 
         {!isEditing && (
-          <FormSection title="Initial Firm Admin Account" description="The admin is assigned to this firm automatically. Demo passwords are local mock data only.">
+          <FormSection title="Initial Firm Admin Account" description="The admin is created on the backend and assigned to this firm automatically.">
             <FormGrid>
               <FormField label="Admin Name" error={errors.adminname} required>
                 <FormInput value={admin.name} onChange={updateAdminField('name')} placeholder="Firm administrator" />

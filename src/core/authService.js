@@ -55,12 +55,12 @@ function normalizeDataPermissions(value) {
 
 function addFirmPermissionAlias(result, permission) {
   if (typeof permission !== 'string') return
-  const [moduleId, action, scope] = permission.split(':').map((part) => part.trim())
+  const [moduleId, action] = permission.split(':').map((part) => part.trim())
   if (moduleId !== 'Firms' || !action) return
 
   const aliases = {
     view: ['viewFirmDetails'],
-    edit: ['editFirmDetails', ...(scope === 'all' ? ['editAllFirms'] : [])],
+    edit: ['editFirmDetails'],
     create: ['createFirms'],
     manage: ['manageAllFirms'],
   }
@@ -69,10 +69,12 @@ function addFirmPermissionAlias(result, permission) {
   })
 }
 
-function normalizeFirmPermissions(value) {
-  if (!value || typeof value !== 'object') return {}
-
+function normalizeFirmPermissions(value, permissionStrings = []) {
   const normalized = {}
+  permissionStrings.forEach((permission) => addFirmPermissionAlias(normalized, permission))
+
+  if (!value || typeof value !== 'object') return normalized
+
   Object.entries(value).forEach(([key, permissions]) => {
     if (typeof permissions === 'boolean') {
       normalized[key] = permissions
@@ -133,9 +135,12 @@ export function normalizeUser(rawUser, topLevelPermissions = null, accessibleFir
   return {
     ...source,
     id: source.id ?? source._id,
+    phone: source.phone ?? '',
+    profileImage: source.profileImage ?? source.avatar?.url ?? '',
+    lastLogin: source.lastLogin ?? source.lastLoginAt ?? null,
     permissions,
     dataPermissions,
-    firmPermissions: normalizeFirmPermissions(source.firmPermissions),
+    firmPermissions: normalizeFirmPermissions(source.firmPermissions, permissionSource),
     firmAccessIds,
     role: source.role,
     status: source.status ?? 'active',
@@ -194,7 +199,8 @@ export async function updateProfile(_userId, profile) {
     name: profile.name,
     email: profile.email,
   })
-  return normalizeUser(result.data)
+  const payload = result.data?.user ?? result.data
+  return normalizeUser(payload, payload?.permissions)
 }
 
 export async function updatePassword(_userId, currentPassword, nextPassword) {
