@@ -1,120 +1,78 @@
-import { getActiveFirmId } from '../../../core/firmContextStore'
-import { PRODUCT_DEMO_DATA } from '../data/productDemoData'
+import { createOne, deleteOne, getOne, updateOne, uploadFile } from '../../../core/api/firmApi'
+import { normalizeProduct, toProductInput } from '../../../core/api/normalizers'
 
-let products = PRODUCT_DEMO_DATA.map((product) => ({ ...product }))
-
-export const getAllProducts = () => products.map((product) => ({ ...product }))
-
-export const getProducts = () => {
-  const activeFirmId = getActiveFirmId()
-  return getAllProducts().filter((product) => !activeFirmId || product.firmId === activeFirmId)
+export function generateUniqueProductCode(_firmId, baseCode = 'PRD') {
+  const base = String(baseCode).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '-').slice(0, 16) || 'PRD'
+  return `${base}-${Date.now().toString(36).slice(-6).toUpperCase()}`.slice(0, 30)
 }
 
-export const getProductById = (productId) => {
-  const activeFirmId = getActiveFirmId()
-  const product = products.find((entry) =>
-    entry.id === productId && (!activeFirmId || entry.firmId === activeFirmId),
+export async function createProductRemote(firmId, productData) {
+  const product = await createOne(
+    firmId,
+    'products',
+    toProductInput(productData, { isCreate: true }),
+    normalizeProduct,
   )
-  return product ? { ...product } : null
-}
-
-export const getProductByCode = (code, firmId) => {
-  const targetFirmId = firmId ?? getActiveFirmId()
-  return products.find(
-    (entry) =>
-      String(entry.code ?? '').toLocaleLowerCase() ===
-        String(code ?? '').toLocaleLowerCase() &&
-      (!targetFirmId || entry.firmId === targetFirmId),
-  ) ?? null
-}
-
-export function createProduct(productData) {
-  const product = {
-    id: `prod-${products.length + 1}`,
-    status: 'active',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...productData,
+  if (productData.imageFile) {
+    return uploadProductImage(firmId, product.id, productData.imageFile)
   }
-  products = [product, ...products]
-  return { ...product }
+  return product
 }
 
-export function updateProduct(productId, productData) {
-  const index = products.findIndex((entry) => entry.id === productId)
-  if (index === -1) return null
-
-  const updated = {
-    ...products[index],
-    ...productData,
-    firmId: products[index].firmId,
-    updatedAt: new Date().toISOString(),
-  }
-  products[index] = updated
-  return { ...updated }
-}
-
-export function updateProductQuantity(productId, newQuantity) {
-  const index = products.findIndex((entry) => entry.id === productId)
-  if (index === -1) return null
-
-  const updated = { ...products[index], quantity: Math.max(0, Math.round(newQuantity ?? 0)), updatedAt: new Date().toISOString() }
-  products[index] = updated
-  return { ...updated }
-}
-
-export function toggleProductStatus(productId) {
-  const product = products.find((entry) => entry.id === productId)
-  if (!product) return null
-
-  const status = product.status === 'active' ? 'inactive' : 'active'
-  products = products.map((entry) =>
-    entry.id === productId ? { ...entry, status } : entry,
+export async function updateProductRemote(firmId, productId, productData) {
+  const product = await updateOne(
+    firmId,
+    'products',
+    productId,
+    toProductInput(productData),
+    normalizeProduct,
   )
-  return { ...product, status }
-}
-
-export function deleteProduct(productId) {
-  products = products.filter((entry) => entry.id !== productId)
-  return productId
-}
-
-export function generateUniqueProductCode(firmId, baseCode) {
-  const base = String(baseCode ?? 'PRD').toUpperCase().slice(0, 16)
-  const seen = new Set(
-    products
-      .filter((entry) => entry.firmId === firmId)
-      .map((entry) => String(entry.code ?? '').toLocaleLowerCase()),
-  )
-
-  let candidate = base
-  let suffix = 1
-  while (seen.has(candidate.toLocaleLowerCase())) {
-    candidate = `${base}-${suffix}`
-    suffix += 1
+  if (productData.imageFile) {
+    return uploadProductImage(firmId, productId, productData.imageFile)
   }
-
-  return candidate
+  return product
 }
 
-export function duplicateProduct(productId, overrides = {}) {
-  const original = getProductById(productId)
-  if (!original) return null
+export async function deleteProductRemote(firmId, productId) {
+  return deleteOne(firmId, 'products', productId)
+}
 
-  const id = `prod-${products.length + 100}`
-  const code = generateUniqueProductCode(original.firmId, original.code)
+export async function getProductRemote(firmId, productId) {
+  return getOne(firmId, 'products', productId, normalizeProduct)
+}
 
-  const duplicated = {
-    ...original,
-    id,
-    code,
-    status: 'active',
-    quantity: 0,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...overrides,
-  }
+export async function getProductStockHistoryRemote(firmId, productId) {
+  const result = await getOne(firmId, `inventory/products/${productId}/history`, undefined, (value) => value)
+  return result?.movements ?? []
+}
 
-  products = [duplicated, ...products]
-  return { ...duplicated }
+export async function uploadProductImage(firmId, productId, file) {
+  const data = await uploadFile(firmId, `products/${productId}/image`, file)
+  return normalizeProduct(data?.product ?? data)
+}
+
+export async function deleteProductImageRemote(firmId, productId) {
+  return deleteOne(firmId, `products/${productId}/image`, '')
+}
+
+// Kept as narrow compatibility helpers for non-workspace callers. Firm pages
+// must use the resource hook, never these synchronous demo replacements.
+export function getAllProducts() {
+  return []
+}
+
+export function getProducts() {
+  return []
+}
+
+export function getProductById() {
+  return null
+}
+
+export function getProductByCode() {
+  return null
+}
+
+export function updateProductQuantity() {
+  return null
 }

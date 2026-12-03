@@ -1,145 +1,88 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../../core/apiClient'
-import { buildSubsidyNote, getBackendCompatibleDiscount, normalizeFarmerType, readSubsidyNote } from '../../../core/farmerSubsidy'
+import { createOne, deleteOne, getOne, listAll, postAction, updateOne } from '../../../core/api/firmApi'
+import { normalizeOrder } from '../../../core/api/normalizers'
 import { normalizeSale } from '../../sales/services/saleApiService'
 
-function encode(value) {
-  return encodeURIComponent(value)
+const STATUS_LABELS = {
+  draft: 'Draft',
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  processing: 'Processing',
+  'partially fulfilled': 'Partially Fulfilled',
+  fulfilled: 'Fulfilled',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
 }
 
-function normalizeSalesOrder(rawOrder) {
-  const raw = rawOrder ?? {}
-  const subsidy = readSubsidyNote(raw.notes)
-  const items = (Array.isArray(raw.items) ? raw.items : []).map((item) => ({
-    ...item,
-    qty: Number(item.qty ?? item.quantity ?? 0),
-    quantity: Number(item.quantity ?? item.qty ?? 0),
-    price: Number(item.price ?? 0),
-    taxPct: Number(item.taxPct ?? 0),
-  }))
-  const subtotal = Number(raw.subtotal ?? 0)
-  const rawTaxTotal = Number(raw.taxTotal ?? 0)
-  const hasStoredSubsidy = Boolean(subsidy) || raw.subsidyAmount !== undefined || raw.subsidyRate !== undefined
-  const farmerType = normalizeFarmerType(subsidy?.farmerType ?? raw.farmerType ?? raw.customerSnapshot?.customerType ?? raw.buyerType)
-  const subsidyRate = hasStoredSubsidy ? Number(subsidy?.subsidyRate ?? raw.subsidyRate ?? 0) : 0
-  const subsidyAmount = hasStoredSubsidy ? Math.max(0, Number(subsidy?.subsidyAmount ?? raw.subsidyAmount ?? raw.discount ?? 0)) : 0
-  const hasNativeGrossTotal = raw.grossTotal !== undefined && raw.grossTotal !== null
-  const grossTotal = Number(hasNativeGrossTotal ? raw.grossTotal : (hasStoredSubsidy ? Number(raw.total ?? 0) + subsidyAmount : subtotal + rawTaxTotal))
-  const taxTotal = hasNativeGrossTotal || !hasStoredSubsidy ? rawTaxTotal : Math.max(0, grossTotal - subtotal)
-  const advance = Number(raw.advance ?? 0)
-  const total = Number(raw.total ?? Math.max(0, grossTotal - subsidyAmount))
-
+export function normalizeSalesOrder(rawOrder) {
+  const raw = normalizeOrder(rawOrder)
   return {
     ...raw,
-    id: raw.id ?? raw._id,
-    number: raw.number ?? raw.id ?? raw._id,
-    customerId: raw.customerId,
-    customerName: raw.customerName ?? raw.customerSnapshot?.name ?? 'Customer',
-    customerSnapshot: raw.customerSnapshot,
+    number: raw.number ?? raw.id,
+    customerName: raw.customerSnapshot?.name ?? raw.customerName ?? 'Customer',
     orderDate: raw.orderDate ?? raw.createdAt,
-    expectedDelivery: raw.expectedDelivery,
-    items,
-    subtotal,
-    taxTotal,
-    grossTotal,
-    discount: Number(raw.discount ?? 0),
-    subsidyRate,
-    subsidyAmount,
-    farmerType,
-    total,
-    advance,
-    due: Number(raw.due ?? Math.max(0, total - advance)),
+    status: STATUS_LABELS[String(raw.status).toLowerCase()] ?? raw.status,
     paymentMode: raw.paymentMode ?? 'Cash',
-    fulfilledItems: (raw.fulfilledItems ?? []).map((item) => ({
-      ...item,
-      qty: Number(item.qty ?? item.quantity ?? 0),
-      quantity: Number(item.quantity ?? item.qty ?? 0),
-    })),
-    fulfilledQty: Number(raw.fulfilledQty ?? 0),
-    notes: subsidy?.userNotes ?? raw.notes ?? '',
+    fulfilledItems: raw.fulfilledItems ?? [],
+    fulfilledQty: Number(raw.fulfilledQty ?? raw.fulfilledQuantity ?? 0),
+    notes: raw.notes ?? '',
   }
 }
 
-function toSalesOrderInput(orderData = {}) {
-  const subsidyAmount = Math.max(0, Number(orderData.subsidyAmount) || 0)
-  const items = (orderData.items ?? []).map((item) => ({
-    productId: item.productId,
-    quantity: Number(item.quantity ?? item.qty ?? 0),
-    price: Number(item.price ?? 0),
-    taxPct: Number(item.taxPct ?? 0),
-  }))
-  const subtotal = Number(orderData.subtotal) || items.reduce((sum, item) => sum + item.quantity * item.price, 0)
-  const taxTotal = Number(orderData.taxTotal) || items.reduce((sum, item) => sum + (item.quantity * item.price * item.taxPct) / 100, 0)
-  const grossTotal = Number(orderData.grossTotal) || subtotal + taxTotal
-  const farmerType = normalizeFarmerType(orderData.farmerType ?? orderData.buyerType)
+function toSalesOrderInput(data = {}) {
   return {
-    customerId: orderData.customerId,
-    items,
-    // The current backend applies document discounts before tax. Scale the
-    // compatibility value so its server total still equals gross minus the
-    // farmer subsidy stored in the tagged note.
-    discount: getBackendCompatibleDiscount({ subtotal, taxTotal, grossTotal, subsidyAmount }),
-    subsidyRate: Number(orderData.subsidyRate) || 0,
-    subsidyAmount,
-    farmerType,
-    advance: Math.max(0, Number(orderData.advance) || 0),
-    paymentMode: orderData.paymentMode ?? 'Cash',
-    expectedDelivery: orderData.expectedDelivery ?? orderData.date,
-    notes: buildSubsidyNote({
-      subsidyRate: orderData.subsidyRate,
-      subsidyAmount,
-      farmerType,
-      userNotes: orderData.notes,
-    }),
+    customerId: data.customerId,
+    items: (data.items ?? []).map((item) => ({
+      productId: item.productId,
+      quantity: Number(item.quantity ?? item.qty ?? 0),
+      ...(item.price !== undefined ? { price: Number(item.price) } : {}),
+      ...(item.taxPct !== undefined ? { taxPct: Number(item.taxPct) } : {}),
+      ...(item.discount !== undefined ? { discount: Number(item.discount) } : {}),
+    })),
+    ...(data.discount !== undefined ? { discount: Number(data.discount) } : {}),
+    ...(data.advance !== undefined ? { advance: Number(data.advance) } : {}),
+    ...(data.advance > 0 && data.advanceAccountId ? { advanceAccountId: data.advanceAccountId } : {}),
+    ...(data.paymentMode ? { paymentMode: data.paymentMode } : {}),
+    ...(data.orderDate ?? data.date ? { orderDate: data.orderDate ?? data.date } : {}),
+    ...(data.expectedDelivery ? { expectedDelivery: data.expectedDelivery } : {}),
+    ...(data.notes !== undefined ? { notes: data.notes } : {}),
+    ...(data.farmerType ? { farmerType: data.farmerType } : {}),
+    ...(data.subsidyRate !== undefined ? { subsidyRate: Number(data.subsidyRate) } : {}),
+    ...(data.subsidyAmount !== undefined ? { subsidyAmount: Number(data.subsidyAmount) } : {}),
   }
 }
 
 export async function listSalesOrdersRemote(firmId, params = {}) {
-  const query = new URLSearchParams({ page: '1', pageSize: '200', ...params })
-  const result = await apiGet(`/firms/${encode(firmId)}/sales-orders?${query.toString()}`)
-  return (Array.isArray(result.data) ? result.data : []).map(normalizeSalesOrder)
+  return listAll(firmId, 'sales-orders', params, { normalize: normalizeSalesOrder })
 }
 
 export async function getSalesOrderRemote(firmId, orderId) {
-  const result = await apiGet(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}`)
-  return normalizeSalesOrder(result.data)
+  return getOne(firmId, 'sales-orders', orderId, normalizeSalesOrder)
 }
 
-export async function createSalesOrderRemote(firmId, orderData) {
-  const result = await apiPost(`/firms/${encode(firmId)}/sales-orders`, toSalesOrderInput(orderData))
-  return normalizeSalesOrder(result.data)
+export async function createSalesOrderRemote(firmId, data) {
+  return createOne(firmId, 'sales-orders', toSalesOrderInput(data), normalizeSalesOrder)
 }
 
-export async function updateSalesOrderRemote(firmId, orderId, orderData) {
-  const result = await apiPatch(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}`, orderData)
-  return normalizeSalesOrder(result.data)
+export async function updateSalesOrderRemote(firmId, orderId, data) {
+  return updateOne(firmId, 'sales-orders', orderId, data, normalizeSalesOrder)
 }
 
 export async function confirmSalesOrderRemote(firmId, orderId) {
-  const result = await apiPost(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}/confirm`, null)
-  return normalizeSalesOrder(result.data)
+  return postAction(firmId, `sales-orders/${orderId}/confirm`, null, normalizeSalesOrder)
 }
 
 export async function fulfillSalesOrderRemote(firmId, orderId, items, notes = '') {
-  const result = await apiPost(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}/fulfill`, { items, notes })
-  return normalizeSalesOrder(result.data)
+  return postAction(firmId, `sales-orders/${orderId}/fulfill`, { items, notes }, normalizeSalesOrder)
 }
 
 export async function cancelSalesOrderRemote(firmId, orderId) {
-  const result = await apiPost(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}/cancel`, null)
-  return normalizeSalesOrder(result.data)
+  return postAction(firmId, `sales-orders/${orderId}/cancel`, null, normalizeSalesOrder)
 }
 
 export async function convertSalesOrderToSaleRemote(firmId, orderId, advanceAccountId) {
-  const result = await apiPost(
-    `/firms/${encode(firmId)}/sales-orders/${encode(orderId)}/convert-to-sale`,
-    advanceAccountId ? { advanceAccountId } : null,
-  )
-  return normalizeSale(result.data)
+  return postAction(firmId, `sales-orders/${orderId}/convert-to-sale`, advanceAccountId ? { advanceAccountId } : {}, normalizeSale)
 }
 
 export async function deleteSalesOrderRemote(firmId, orderId) {
-  await apiDelete(`/firms/${encode(firmId)}/sales-orders/${encode(orderId)}`)
-  return orderId
+  return deleteOne(firmId, 'sales-orders', orderId)
 }
-
-export { normalizeSalesOrder }

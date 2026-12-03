@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, CircleDashed } from 'lucide-react'
 import { Badge, Card, CardBody, CardFooter } from '../components/ui'
-import { getRouteMeta } from '../config/navigation'
+import { getRouteMeta, getWorkspaceRoutePath } from '../config/navigation'
+import { useFirmContext } from '../context/hooks'
 import './PlaceholderPage.css'
 
 function getDescription(title, section) {
@@ -14,7 +15,9 @@ function getDescription(title, section) {
 
 export default function PlaceholderPage() {
   const { pathname } = useLocation()
+  const { currentFirmId } = useFirmContext()
   const meta = getRouteMeta(pathname)
+  const dashboardPath = getWorkspaceRoutePath(currentFirmId, '/dashboard')
   const title = meta?.title ?? meta?.label ?? 'Workspace module'
   const section = meta?.section ?? 'Workspace'
 
@@ -61,7 +64,7 @@ export default function PlaceholderPage() {
             <code>{pathname}</code>
           </div>
 
-          <Link to="/dashboard" className="ui-button ui-button--secondary ui-button--md">
+          <Link to={dashboardPath} className="ui-button ui-button--secondary ui-button--md">
             <ArrowLeft size={15} aria-hidden="true" />
             <span className="ui-button__label">Return to overview</span>
           </Link>

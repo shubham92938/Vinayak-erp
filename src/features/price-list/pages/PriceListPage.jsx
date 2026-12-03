@@ -1,43 +1,56 @@
 import { FileDown, FileSpreadsheet, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useAuth } from '../../../context/hooks'
-import { hasModulePermission } from '../../../core/accessControl'
-import { downloadCsv } from '../../../utils/csv'
-import { getPriceListRows } from '../services/priceListService'
+import { useAuth, useFirmContext } from '../../../context/hooks'
+import { hasExportPermission } from '../../../core/accessControl'
+import { downloadCsv, errorMessage } from '../../../core/api/firmApi'
+import useFirmResource from '../../../hooks/useFirmResource'
+import { buildPriceListRows } from '../services/priceListService'
 import PriceListTable from '../components/PriceListTable'
 import '../../products/styles/products.css'
 import '../styles/price-list.css'
 
-const CSV_COLUMNS = [
-  { key: 'name', label: 'Product' },
-  { key: 'code', label: 'Code' },
-  { key: 'category', label: 'Category' },
-  { key: 'firm', label: 'Firm' },
-  { key: 'sellingPrice', label: 'Price' },
-]
-
 export default function PriceListPage() {
   const { currentUser } = useAuth()
-  const canExport = hasModulePermission(currentUser, 'Price List', 'export')
-  const [filters, setFilters] = useState({ firmId: 'all', categoryId: 'all', search: '' })
-  const rows = useMemo(() => getPriceListRows(filters), [filters])
+  const { currentFirmId } = useFirmContext()
+  const canExport = hasExportPermission(currentUser)
+  const products = useFirmResource('products')
+  const categories = useFirmResource('categories')
+  const priceLists = useFirmResource('priceLists')
+  const [filters, setFilters] = useState({ categoryId: 'all', search: '', priceListId: '' })
+  const selectedPriceList = priceLists.items.find((list) => list.id === filters.priceListId)
+  const rows = useMemo(
+    () => buildPriceListRows(products.items, categories.items, selectedPriceList),
+    [categories.items, products.items, selectedPriceList],
+  )
 
-  const exportCsv = () => {
-    if (!canExport) return
-    downloadCsv({ filename: 'vinayak-price-list.csv', columns: CSV_COLUMNS, rows })
+  const exportCsv = async () => {
+    if (!canExport || !currentFirmId) return
+    try {
+      await downloadCsv(currentFirmId, 'exports/products.csv', {}, 'price-list.csv')
+    } catch (cause) {
+      // The page has no toast provider dependency for this export action; use a
+      // non-blocking console message while the table remains usable.
+      console.error(errorMessage(cause, 'Unable to export price list'))
+    }
   }
+
+  const refresh = () => Promise.all([products.refresh(), categories.refresh(), priceLists.refresh()])
 
   return (
     <div className="price-list-page">
       <header className="recorded-page-header">
         <h1>Price List</h1>
         <div className="recorded-page-header__actions">
-          <button type="button" className="recorded-icon-button" onClick={exportCsv} disabled={!canExport} title="Export PDF" aria-label="Export PDF"><FileDown size={14} /></button>
-          <button type="button" className="recorded-icon-button" onClick={exportCsv} disabled={!canExport} title="Export Excel" aria-label="Export Excel"><FileSpreadsheet size={14} /></button>
-          <button type="button" className="recorded-icon-button" onClick={() => setFilters((current) => ({ ...current }))} title="Refresh price list" aria-label="Refresh price list"><RefreshCw size={14} /></button>
+          <select value={filters.priceListId} onChange={(event) => setFilters((current) => ({ ...current, priceListId: event.target.value }))} aria-label="Select price list">
+            <option value="">Current selling prices</option>
+            {priceLists.items.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+          </select>
+          <button type="button" className="recorded-icon-button" onClick={exportCsv} disabled={!canExport} title="Export CSV" aria-label="Export CSV"><FileDown size={14} /></button>
+          <button type="button" className="recorded-icon-button" onClick={exportCsv} disabled={!canExport} title="Export spreadsheet" aria-label="Export spreadsheet"><FileSpreadsheet size={14} /></button>
+          <button type="button" className="recorded-icon-button" onClick={refresh} title="Refresh price list" aria-label="Refresh price list"><RefreshCw size={14} /></button>
         </div>
       </header>
-      <PriceListTable rows={rows} filters={filters} onFiltersChange={setFilters} />
+      <PriceListTable rows={rows} filters={filters} onFiltersChange={setFilters} categories={categories.items} />
     </div>
   )
 }

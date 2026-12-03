@@ -2,7 +2,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useToast } from '../../../components/ui'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
-import { getCategoriesWithProductCounts } from '../../categories/services/categoryService'
+import useFirmResource from '../../../hooks/useFirmResource'
+import { errorMessage } from '../../../core/api/firmApi'
 import ProductForm from '../components/ProductForm'
 import { useProducts } from '../hooks/useProducts'
 import '../styles/products.css'
@@ -22,20 +23,24 @@ export default function ProductCreatePage() {
     ? `/firms/${currentFirmId}/workspace`
     : ''
   const canCreateProducts = hasModulePermission(currentUser, 'Products', 'create')
-  const categories = getCategoriesWithProductCounts()
+  const { items: categories } = useFirmResource('categories')
   const { createProduct } = useProducts()
 
-  const handleSubmit = (productData) => {
+  const handleSubmit = async (productData) => {
     if (!canCreateProducts) return null
 
-    const saved = createProduct(productData)
-    if (!saved) {
-      toast.error('The product could not be saved')
+    try {
+      const saved = await createProduct(productData)
+      if (!saved) {
+        toast.error('The product could not be saved')
+        return null
+      }
+      toast.success('Product created')
+      return saved
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'The product could not be saved'))
       return null
     }
-
-    toast.success('Product created')
-    return saved
   }
 
   if (!canCreateProducts) {

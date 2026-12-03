@@ -1,27 +1,12 @@
-/* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react'
 import { Button, Select, Badge } from '../../../components/ui'
-import { useAuth } from '../../../context/hooks'
-import { hasModulePermission } from '../../../core/accessControl'
+import { useAuth, useFirmContext } from '../../../context/hooks'
+import { hasExportPermission } from '../../../core/accessControl'
 import { DataTable } from '../../../components/data-table'
-import { downloadCsv } from '../../../utils/csv'
-import { formatMoney, formatDate } from '../../../core/store'
+import { downloadCsv, errorMessage } from '../../../core/api/firmApi'
 import { DateRangeFilter } from '../../../components/filters'
 import useTransactions from '../hooks/useTransactions'
 import '../styles/transactions.css'
-
-const COLUMNS = [
-  { key: 'date', label: 'Date' },
-  { key: 'id', label: 'Transaction ID' },
-  { key: 'type', label: 'Type' },
-  { key: 'accountId', label: 'Account' },
-  { key: 'description', label: 'Description' },
-  { key: 'debit', label: 'Debit' },
-  { key: 'credit', label: 'Credit' },
-  { key: 'balance', label: 'Balance' },
-  { key: 'customerId', label: 'Customer' },
-  { key: 'productId', label: 'Product' },
-]
 
 const TYPE_FILTERS = [
   { value: 'all', label: 'All types' },
@@ -36,33 +21,24 @@ const TYPE_FILTERS = [
 
 export default function TransactionsPage() {
   const { currentUser } = useAuth()
+  const { currentFirmId } = useFirmContext()
   const [filters, setFilters] = useState({ search: '', type: 'all', fromDate: '', toDate: '' })
   const { transactions, accounts, loading, error, refresh } = useTransactions(filters)
   const accountLabels = Object.fromEntries(accounts.map((account) => [account.id, account.name]))
-  const canExportTransactions = hasModulePermission(currentUser, 'Transactions', 'export')
+  const canExportTransactions = hasExportPermission(currentUser)
 
   const updateFilters = (patch) => setFilters((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }))
   const totalCredit = transactions.reduce((sum, txn) => sum + (txn.amount > 0 && txn.type !== 'subsidy' ? txn.amount : 0), 0)
   const totalDebit = transactions.reduce((sum, txn) => sum + (txn.amount < 0 && txn.type !== 'subsidy' ? -txn.amount : 0), 0)
   const totalSubsidy = transactions.reduce((sum, txn) => sum + (txn.type === 'subsidy' ? Math.abs(txn.amount) : 0), 0)
 
-  const exportCsv = () => {
-    downloadCsv({
-      filename: 'vinayak-transactions.csv',
-      columns: COLUMNS,
-      rows: transactions.map((txn) => ({
-        date: txn.date,
-        id: txn.transactionNumber ?? txn.id,
-        type: txn.type === 'subsidy' ? 'Subsidy Applied' : txn.type,
-        accountId: accountLabels[txn.accountId] ?? txn.accountId,
-        description: txn.description,
-        debit: txn.amount < 0 ? Math.abs(txn.amount) : 0,
-        credit: txn.amount > 0 ? txn.amount : 0,
-        balance: txn.balance,
-        customerId: txn.customerId,
-        productId: txn.productId,
-      })),
-    })
+  const exportCsv = async () => {
+    if (!currentFirmId) return
+    try {
+      await downloadCsv(currentFirmId, 'exports/transactions.csv', { fromDate: filters.fromDate, toDate: filters.toDate }, 'transactions.csv')
+    } catch (cause) {
+      console.error(errorMessage(cause, 'Unable to export transactions'))
+    }
   }
 
   return (
@@ -79,7 +55,7 @@ export default function TransactionsPage() {
             <Button variant="ghost" onClick={refresh} disabled={loading}>Refresh</Button>
           </div>
         </div>
-        {error && <div className="transactions-load-error" role="alert">Could not load transactions: {error.message}</div>}
+        {error && <div className="transactions-load-error" role="alert">Could not load transactions: {errorMessage(error)}</div>}
         {loading && <div className="transactions-loading" role="status">Loading transactions…</div>}
         <div className="transactions-kpi-grid">
           <KpiCard label="Total Credit" value={formatMoney(totalCredit)} />
@@ -144,6 +120,12 @@ function KpiCard({ label, value }) {
   )
 }
 
-export function formatMoneyT(amount) {
-  return formatMoney(amount)
+function formatMoney(amount) {
+  return `₹${Number(amount ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`
+}
+
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-IN')
 }

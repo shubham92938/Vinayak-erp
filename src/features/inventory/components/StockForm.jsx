@@ -1,89 +1,59 @@
 import { useState } from 'react'
 import { Button, Modal, Select, useToast } from '../../../components/ui'
 import { FormActions, FormField, FormGrid, FormInput, FormSection } from '../../../components/forms'
-import { getProducts } from '../../products/services/productService'
+import { useFirmContext } from '../../../context/hooks'
+import { errorMessage } from '../../../core/api/firmApi'
+import useFirmResource from '../../../hooks/useFirmResource'
 import '../styles/inventory.css'
 
 export default function StockForm({ mode, onClose, onSubmit }) {
   const toast = useToast()
-  const [form, setForm] = useState({ productId: '', qty: 0, unit: '', reference: '', reason: '' })
+  const { currentFirmId } = useFirmContext()
+  const { items: products, loading } = useFirmResource('products')
+  const [form, setForm] = useState({ productId: '', quantity: '', referenceType: '', referenceId: '', notes: '' })
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const products = getProducts()
-
   const validate = () => {
-    const nextErrors = {}
-    if (!form.productId) nextErrors.productId = 'Select a product'
-    if (!form.qty || Number(form.qty) <= 0) nextErrors.qty = 'Enter a quantity greater than 0'
-    if (!form.reference?.trim()) nextErrors.reference = 'Enter a reference number'
-    if (!form.reason?.trim()) nextErrors.reason = 'Enter a reason'
-    setErrors(nextErrors)
-    return Object.keys(nextErrors).length === 0
+    const next = {}
+    if (!form.productId) next.productId = 'Select a product'
+    if (!form.quantity || Number(form.quantity) <= 0) next.quantity = 'Enter a quantity greater than 0'
+    if (!form.notes.trim()) next.notes = 'Enter a reason'
+    setErrors(next)
+    return Object.keys(next).length === 0
   }
 
-  const handleSubmit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || !currentFirmId || !validate()) return
     setIsSubmitting(true)
-
-    if (!validate()) {
-      toast.error('Please complete the required fields')
-      setIsSubmitting(false)
-      return
-    }
-
     try {
-      onSubmit({
+      await onSubmit({
         productId: form.productId,
-        qty: Number(form.qty),
-        unit: products.find((product) => product.id === form.productId)?.unit ?? form.unit,
-        reference: form.reference.trim(),
-        reason: form.reason.trim(),
+        quantity: Number(form.quantity),
+        referenceType: form.referenceType.trim() || undefined,
+        referenceId: form.referenceId.trim() || undefined,
+        notes: form.notes.trim(),
       })
+      toast.success(mode === 'stock-in' ? 'Stock In recorded' : 'Stock Out recorded')
       onClose()
-    } catch (error) {
-      toast.error(error.message ?? 'Could not save')
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'Could not save stock movement'))
+    } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title={mode === 'stock-in' ? 'Record Stock In' : 'Record Stock Out'}
-      description="Log a physical stock movement. Affects the product quantity."
-      size="md"
-      footer={
-        <FormActions>
-          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting}>{isSubmitting ? 'Saving…' : 'Save Movement'}</Button>
-        </FormActions>
-      }
-    >
-      <form className="inventory-form" onSubmit={handleSubmit} noValidate>
-        <FormSection>
-          <FormGrid>
-            <FormField label="Product" error={errors.productId} required>
-              <Select
-                value={form.productId}
-                onChange={(event) => setForm((current) => ({ ...current, productId: event.target.value }))}
-                options={products.map((product) => ({ value: product.id, label: `${product.name} (${product.code})` }))}
-                placeholder="Select product"
-              />
-            </FormField>
-            <FormField label="Quantity" error={errors.qty} required>
-              <FormInput type="number" min="1" value={form.qty} onChange={(event) => setForm((current) => ({ ...current, qty: event.target.value }))} placeholder="0" />
-            </FormField>
-            <FormField label="Reference (e.g. PO-20261027)" error={errors.reference} required>
-              <FormInput value={form.reference} onChange={(event) => setForm((current) => ({ ...current, reference: event.target.value }))} placeholder="PO-20261027" />
-            </FormField>
-            <FormField label="Reason" error={errors.reason} required hint={mode === 'stock-in' ? 'Why was stock received?' : 'Why was stock sold or returned?'}>
-              <FormInput value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} placeholder="Sold" />
-            </FormField>
-          </FormGrid>
-        </FormSection>
+    <Modal open onClose={() => !isSubmitting && onClose()} title={mode === 'stock-in' ? 'Record Stock In' : 'Record Stock Out'} description="Log a physical stock movement. The server updates the product quantity." size="md" footer={<FormActions><Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancel</Button><Button type="submit" form="stock-movement-form" disabled={isSubmitting || loading}>{isSubmitting ? 'Saving…' : 'Save Movement'}</Button></FormActions>}>
+      <form id="stock-movement-form" className="inventory-form" onSubmit={submit} noValidate>
+        <FormSection><FormGrid>
+          <FormField label="Product" error={errors.productId} required><Select value={form.productId} onChange={(event) => setForm((current) => ({ ...current, productId: event.target.value }))} options={products.map((product) => ({ value: product.id, label: `${product.name} (${product.code})` }))} placeholder={loading ? 'Loading products…' : 'Select product'} disabled={loading || isSubmitting} /></FormField>
+          <FormField label="Quantity" error={errors.quantity} required><FormInput type="number" min="0.01" step="any" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} disabled={isSubmitting} /></FormField>
+          <FormField label="Reference Type"><FormInput value={form.referenceType} onChange={(event) => setForm((current) => ({ ...current, referenceType: event.target.value }))} placeholder="purchase, sale, manual" disabled={isSubmitting} /></FormField>
+          <FormField label="Reference ID"><FormInput value={form.referenceId} onChange={(event) => setForm((current) => ({ ...current, referenceId: event.target.value }))} disabled={isSubmitting} /></FormField>
+          <FormField label="Reason" error={errors.notes} required><FormInput value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder={mode === 'stock-in' ? 'Received stock' : 'Stock issued'} disabled={isSubmitting} /></FormField>
+        </FormGrid></FormSection>
       </form>
     </Modal>
   )

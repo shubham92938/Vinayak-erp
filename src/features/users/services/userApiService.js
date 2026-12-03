@@ -18,6 +18,10 @@ function permissionScope(moduleId, action, dataPermissions) {
   return moduleData[`${action}Own`] ? 'own' : 'own'
 }
 
+function firmAccessIdsForUser(firmId, role) {
+  return role === 'super_admin' ? ['*'] : [firmId]
+}
+
 export function toPermissionStrings(permissions = {}, dataPermissions = {}) {
   const output = []
   Object.entries(permissions ?? {}).forEach(([moduleId, modulePermissions]) => {
@@ -39,13 +43,18 @@ function toFirmPermissionStrings(firmPermissions = {}, firmId = null) {
     .map(([, permission]) => permission)
 }
 
-function normalizeRecord(rawUser) {
-  return normalizeUser(rawUser)
+function normalizeRecord(rawUser, firmId = null) {
+  const normalized = normalizeUser(rawUser)
+  return {
+    ...normalized,
+    firmId: normalized.firmId ?? firmId,
+  }
 }
 
 export async function listFirmUsers(firmId) {
   const result = await apiGet(`/firms/${encode(firmId)}/users`)
-  return (Array.isArray(result.data) ? result.data : []).map(normalizeRecord)
+  const rows = Array.isArray(result.data) ? result.data : result.data?.items
+  return (Array.isArray(rows) ? rows : []).map((user) => normalizeRecord(user, firmId))
 }
 
 export async function createFirmUser(firmId, userData) {
@@ -56,12 +65,10 @@ export async function createFirmUser(firmId, userData) {
     password: userData.password ?? 'demo123',
     role,
     status: userData.status ?? 'active',
-    firmAccessIds: role === 'super_admin'
-      ? ['*']
-      : [...new Set([firmId, ...(userData.firmAccessIds ?? [])])],
+    firmAccessIds: firmAccessIdsForUser(firmId, role),
     permissions: toPermissionStrings(userData.permissions, userData.dataPermissions),
   })
-  return normalizeRecord(result.data)
+  return normalizeRecord(result.data, firmId)
 }
 
 export async function updateFirmUser(firmId, userId, userData) {
@@ -70,25 +77,21 @@ export async function updateFirmUser(firmId, userId, userData) {
     email: userData.email,
     role: userData.role,
     status: userData.status,
-    firmAccessIds: userData.role === 'super_admin'
-      ? ['*']
-      : [...new Set([firmId, ...(userData.firmAccessIds ?? [])])],
+    firmAccessIds: firmAccessIdsForUser(firmId, userData.role),
     permissions: toPermissionStrings(userData.permissions, userData.dataPermissions),
   })
-  return normalizeRecord(result.data)
+  return normalizeRecord(result.data, firmId)
 }
 
 export async function updateFirmUserStatus(firmId, userId, status) {
   const result = await apiPatch(`/firms/${encode(firmId)}/users/${encode(userId)}/status`, { status })
-  return normalizeRecord(result.data)
+  return normalizeRecord(result.data, firmId)
 }
 
 export async function updateFirmUserPermissions(firmId, userId, userData) {
   const permissions = toPermissionStrings(userData.permissions, userData.dataPermissions)
   const accessResult = await apiPatch(`/firms/${encode(firmId)}/users/${encode(userId)}`, {
-    firmAccessIds: userData.role === 'super_admin'
-      ? ['*']
-      : [...new Set([firmId, ...(userData.firmAccessIds ?? [])])],
+    firmAccessIds: firmAccessIdsForUser(firmId, userData.role),
     permissions,
   })
   const result = await apiPatch(`/firms/${encode(firmId)}/users/${encode(userId)}/permissions`, {
@@ -97,7 +100,7 @@ export async function updateFirmUserPermissions(firmId, userId, userData) {
       [firmId]: toFirmPermissionStrings(userData.firmPermissions, firmId),
     },
   })
-  return normalizeRecord(result.data ?? accessResult.data)
+  return normalizeRecord(result.data ?? accessResult.data, firmId)
 }
 
 export async function deleteFirmUser(firmId, userId) {

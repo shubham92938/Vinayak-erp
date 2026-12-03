@@ -1,373 +1,84 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Card, CardBody, Select, useToast } from '../../../components/ui'
 import { FormActions, FormField, FormGrid, FormInput, FormSection } from '../../../components/forms'
-import { mockFinancialSettings } from '../../../core/store'
 import { useAuth, useFirmContext } from '../../../context/hooks'
+import { hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
+import { getFirm } from '../../../core/firmService'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 import '../styles/settings.css'
 
-const SETTINGS_TABS = ['General', 'Firm', 'Financial', 'Inventory', 'Document', 'Profile']
-
-const SECTION_PATHS = {
-  General: '/settings/general',
-  Firm: '/settings/firm',
-  Financial: '/settings/financial',
-  Inventory: '/settings/inventory',
-  Document: '/settings/document',
-  Profile: '/profile',
-}
+const TABS = ['General', 'Firm', 'Financial', 'Inventory', 'Document', 'Profile']
+const PATHS = { General: '/settings/general', Firm: '/settings/firm', Financial: '/settings/financial', Inventory: '/settings/inventory', Document: '/settings/document', Profile: '/profile' }
 
 function sectionFromPath(pathname) {
-  if (pathname === '/profile' || pathname === '/settings/account' || pathname === '/settings/profile') return 'Profile'
-  const match = Object.entries(SECTION_PATHS).find(([, path]) => pathname === path || pathname.endsWith(path))
-  return match?.[0] ?? 'General'
+  if (pathname === '/profile' || pathname.endsWith('/settings/account') || pathname.endsWith('/settings/profile')) return 'Profile'
+  return Object.entries(PATHS).find(([, path]) => pathname.endsWith(path))?.[0] ?? 'General'
 }
 
-function getSectionPath(name, pathname) {
-  const workspacePrefix = pathname.match(/^\/firms\/[^/]+\/workspace/)?.[0]
-  if (workspacePrefix && name !== 'Profile') return `${workspacePrefix}${SECTION_PATHS[name]}`
-  return SECTION_PATHS[name]
+function sectionPath(name, pathname) {
+  const prefix = pathname.match(/^\/firms\/[^/]+\/workspace/)?.[0]
+  return prefix ? `${prefix}${PATHS[name]}` : PATHS[name]
 }
 
 export default function SettingsPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const section = useMemo(() => sectionFromPath(location.pathname), [location.pathname])
-
-  return (
-    <div className="settings-page">
-      <header className="settings-header">
-        <div className="settings-header__text">
-          <p className="settings-header__eyebrow"><span aria-hidden="true">#</span> Settings</p>
-          <h1 className="settings-header__title">{section === 'Profile' ? (location.pathname === '/settings/account' ? 'Account Settings' : 'My Profile') : 'Settings'}</h1>
-          <p className="settings-header__description">{section === 'Profile' ? 'Manage your personal details and account security.' : 'Configure this ERP — firm, financials, inventory, documents and your profile.'}</p>
-        </div>
-      </header>
-
-      <div className="settings-section-tabs">
-        {SETTINGS_TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={['settings-section-tab', section === name && 'settings-section-tab--active'].filter(Boolean).join(' ')}
-            onClick={() => navigate(getSectionPath(name, location.pathname))}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-
-      {section === 'General' && <GeneralSection />}
-      {section === 'Firm' && <FirmSection />}
-      {section === 'Financial' && <FinancialSection />}
-      {section === 'Inventory' && <InventorySection />}
-      {section === 'Document' && <DocumentSection />}
-      {section === 'Profile' && <ProfileSection />}
-    </div>
-  )
+  const { currentFirmId, currentFirm } = useFirmContext()
+  const fetchFirm = useCallback((firmId) => getFirm(firmId), [])
+  const { data: firm = currentFirm, loading, error, setData } = useFirmQuery(fetchFirm, [], { initialData: currentFirm })
+  return <div className="settings-page"><header className="settings-header"><div className="settings-header__text"><p className="settings-header__eyebrow"><span aria-hidden="true">#</span> Settings</p><h1 className="settings-header__title">{section === 'Profile' ? 'My Profile' : 'Settings'}</h1><p className="settings-header__description">{section === 'Profile' ? 'Manage your personal details and account security.' : 'Configure the selected firm without changing the existing workspace design.'}</p></div></header><div className="settings-section-tabs">{TABS.map((name) => <button key={name} type="button" className={['settings-section-tab', section === name && 'settings-section-tab--active'].filter(Boolean).join(' ')} onClick={() => navigate(sectionPath(name, location.pathname))}>{name}</button>)}</div>{section === 'Profile' ? <ProfileSection /> : <FirmConfiguration key={`${firm?.id ?? 'firm'}-${firm?.updatedAt ?? ''}`} section={section} firm={firm} firmId={currentFirmId} loading={loading} error={error} onSaved={setData} />}</div>
 }
 
-const GENERAL_FORM = {
-  businessName: '',
-  website: '',
-  defaultLanguage: 'English',
-  dateFormat: 'dd/MM/yyyy',
-  timeZone: 'Asia/Kolkata',
-}
-
-function GeneralSection() {
+function FirmConfiguration({ section, firm, firmId, loading, error, onSaved }) {
   const toast = useToast()
-  const { currentFirm } = useFirmContext()
-  const [form, setForm] = useState(() => ({
-    ...GENERAL_FORM,
-    businessName: currentFirm?.name ?? GENERAL_FORM.businessName,
-  }))
-
-  const handleSave = () => {
-    toast.success('Settings saved.')
+  const { currentUser, patchFirm } = useFirmContextAndAuth()
+  const canEdit = hasModulePermission(currentUser, 'Firms', 'edit')
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState(() => makeForm(firm))
+  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
+  const updateNested = (group, key, value) => setForm((current) => ({ ...current, [group]: { ...current[group], [key]: value } }))
+  const save = async (event) => {
+    event.preventDefault()
+    if (!canEdit || !firmId || saving) return
+    setSaving(true)
+    try {
+      const payload = {
+        name: form.name, legalName: form.legalName, phone: form.phone, email: form.email, address: form.address,
+        city: form.city, state: form.state, pincode: form.pincode, gstin: form.gstin, financialYear: form.financialYear,
+        settings: form.settings, numberingSettings: form.numberingSettings,
+      }
+      const updated = await patchFirm(firmId, payload)
+      onSaved(updated)
+      toast.success('Settings saved')
+    } catch (cause) { toast.error(errorMessage(cause, 'Could not save settings')) } finally { setSaving(false) }
   }
-
-  return (
-    <SettingsCard title="General Settings" subtitle="Business details and basic configuration">
-      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); handleSave() }} noValidate>
-        <FormSection>
-          <FormGrid>
-            <FormField label="Business Name">
-              <FormInput value={form.businessName} onChange={(event) => setForm((current) => ({ ...current, businessName: event.target.value }))} />
-            </FormField>
-            <FormField label="Website">
-              <FormInput type="url" placeholder="https://your-business.example" value={form.website} onChange={(event) => setForm((current) => ({ ...current, website: event.target.value }))} />
-            </FormField>
-            <FormField label="Language">
-              <Select value="en-IN" onChange={(event) => setForm((current) => ({ ...current, defaultLanguage: event.target.value }))} options={[{ value: 'en-IN', label: 'English (India)' }, { value: 'hi-IN', label: 'Hindi' }]} />
-            </FormField>
-            <FormField label="Date Format">
-              <Select value={form.dateFormat} onChange={(event) => setForm((current) => ({ ...current, dateFormat: event.target.value }))} options={[{ value: 'dd/MM/yyyy', label: 'dd/MM/yyyy' }, { value: 'MM/dd/yyyy', label: 'MM/dd/yyyy' }, { value: 'yyyy-MM-dd', label: 'yyyy-MM-dd' }]} />
-            </FormField>
-            <FormField label="Time Zone">
-              <FormInput value={form.timeZone} onChange={(event) => setForm((current) => ({ ...current, timeZone: event.target.value }))} placeholder="Asia/Kolkata" />
-            </FormField>
-          </FormGrid>
-          <FormActions>
-            <Button type="submit" variant="primary">Save General Settings</Button>
-          </FormActions>
-        </FormSection>
-      </form>
-    </SettingsCard>
-  )
+  if (!firm && loading) return <p className="settings-loading">Loading firm settings…</p>
+  if (!firm) return <p className="settings-error" role="alert">{errorMessage(error, 'Firm settings are unavailable.')}</p>
+  return <Card className="settings-card"><CardBody><div className="settings-card__header"><div><h3 className="settings-card__title">{section} Settings</h3><p className="settings-card__subtitle">Server-backed settings for {firm.name}.</p></div></div><form className="settings-form" onSubmit={save} noValidate><FormSection title="Firm details"><FormGrid><FormField label="Business Name"><FormInput value={form.name} onChange={(event) => update('name', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Legal Name"><FormInput value={form.legalName} onChange={(event) => update('legalName', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Phone"><FormInput value={form.phone} onChange={(event) => update('phone', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Email"><FormInput type="email" value={form.email} onChange={(event) => update('email', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="City"><FormInput value={form.city} onChange={(event) => update('city', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="State"><FormInput value={form.state} onChange={(event) => update('state', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Pincode"><FormInput value={form.pincode} onChange={(event) => update('pincode', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="GSTIN"><FormInput value={form.gstin} onChange={(event) => update('gstin', event.target.value)} readOnly={!canEdit} /></FormField></FormGrid><FormField label="Address"><FormInput value={form.address} onChange={(event) => update('address', event.target.value)} readOnly={!canEdit} /></FormField></FormSection><FormSection title="Configuration"><FormGrid><FormField label="Financial Year"><FormInput value={form.financialYear} onChange={(event) => update('financialYear', event.target.value)} readOnly={!canEdit} placeholder="2026-27" /></FormField><FormField label="Website"><FormInput value={form.settings.website} onChange={(event) => updateNested('settings', 'website', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Date Format"><Select value={form.settings.dateFormat} onChange={(event) => updateNested('settings', 'dateFormat', event.target.value)} options={[{ value: 'dd/MM/yyyy', label: 'dd/MM/yyyy' }, { value: 'MM/dd/yyyy', label: 'MM/dd/yyyy' }, { value: 'yyyy-MM-dd', label: 'yyyy-MM-dd' }]} disabled={!canEdit} /></FormField><FormField label="Timezone"><FormInput value={form.settings.timezone} onChange={(event) => updateNested('settings', 'timezone', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Currency"><FormInput value={form.settings.currency} onChange={(event) => updateNested('settings', 'currency', event.target.value)} readOnly={!canEdit} /></FormField><FormField label="Default Tax %"><FormInput type="number" value={form.settings.defaultTaxPct} onChange={(event) => updateNested('settings', 'defaultTaxPct', Number(event.target.value))} readOnly={!canEdit} /></FormField><FormField label="Default Min Stock"><FormInput type="number" value={form.settings.defaultMinStock} onChange={(event) => updateNested('settings', 'defaultMinStock', Number(event.target.value))} readOnly={!canEdit} /></FormField><FormField label="Invoice Footer"><FormInput value={form.settings.invoiceFooter} onChange={(event) => updateNested('settings', 'invoiceFooter', event.target.value)} readOnly={!canEdit} /></FormField></FormGrid></FormSection><FormSection title="Document numbering"><FormGrid>{Object.keys(form.numberingSettings).map((key) => <FormField key={key} label={key}><FormInput value={form.numberingSettings[key]} onChange={(event) => updateNested('numberingSettings', key, event.target.value)} readOnly={!canEdit} /></FormField>)}</FormGrid></FormSection><FormActions>{!canEdit && <span className="settings-readonly-note">You need Firms:edit permission to change these values.</span>}<Button type="submit" disabled={!canEdit || saving}>{saving ? 'Saving…' : 'Save Settings'}</Button></FormActions></form></CardBody></Card>
 }
 
-function FirmSection() {
-  const toast = useToast()
-  const { accessibleFirms, currentFirmId, selectFirm } = useFirmContext()
-  const [selectedFirmId, setSelectedFirmId] = useState(currentFirmId ?? accessibleFirms[0]?.id ?? '')
-  const [note, setNote] = useState('')
-
-  const firms = accessibleFirms
-  const selected = firms.find((firm) => firm.id === selectedFirmId) ?? firms[0]
-
-  return (
-    <SettingsCard title="Firm Settings" subtitle="Select the firm you are operating from">
-      <FormField label="Active Firm" hint="All operations are scoped to the selected firm.">
-        <Select
-          value={selected?.id ?? ''}
-          onChange={(event) => setSelectedFirmId(event.target.value)}
-          options={firms.map((firm) => ({ value: firm.id, label: firm.name }))}
-        />
-      </FormField>
-      <div className="settings-firm-card">
-        <h3>{selected?.name ?? 'No firm selected'}</h3>
-        <p className="settings-firm-description">{selected?.businessType ?? selected?.entity ?? '—'}</p>
-        <p><strong>Type:</strong> {selected?.businessType ?? selected?.entity ?? '—'}</p>
-        <p><strong>Location:</strong> {selected?.city ?? selected?.location ?? '—'}</p>
-      </div>
-      <FormField label="Notes">
-        <FormInput value={note} onChange={(event) => setNote(event.target.value)} placeholder="Switch firms when auditing or switching books" />
-      </FormField>
-      <FormActions>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={!selected}
-          onClick={() => {
-            if (!selected) return
-            selectFirm(selected.id)
-            toast.success(`Now using ${selected.name}`)
-          }}
-        >
-          Switch to Selected Firm
-        </Button>
-      </FormActions>
-    </SettingsCard>
-  )
-}
-
-function FinancialSection() {
-  const toast = useToast()
-  const [financial, setFinancial] = useState(mockFinancialSettings)
-
-  const handleSave = () => toast.success('Financial settings saved.')
-
-  return (
-    <SettingsCard title="Financial Settings" subtitle="Currencies, tax rates, payment modes">
-      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); handleSave() }} noValidate>
-        <FormSection>
-          <FormGrid>
-            <FormField label="Currency">
-              <Select value={financial.currency} onChange={(event) => setFinancial((current) => ({ ...current, currency: event.target.value }))} options={[{ value: 'INR', label: 'Indian Rupee (₹)' }, { value: 'USD', label: 'US Dollar ($)' }]} />
-            </FormField>
-            <FormField label="Currency Symbol">
-              <FormInput value={financial.currencySymbol} onChange={(event) => setFinancial((current) => ({ ...current, currencySymbol: event.target.value }))} />
-            </FormField>
-            <FormField label="Date Format">
-              <Select value={financial.dateFormat} onChange={(event) => setFinancial((current) => ({ ...current, dateFormat: event.target.value }))} options={[{ value: 'dd/MM/yyyy', label: 'dd/MM/yyyy' }, { value: 'MM/dd/yyyy', label: 'MM/dd/yyyy' }]} />
-            </FormField>
-            <FormField label="Financial Year">
-              <FormInput value={financial.financialYear} onChange={(event) => setFinancial((current) => ({ ...current, financialYear: event.target.value }))} />
-            </FormField>
-          </FormGrid>
-          <FormField label="GST Rate">
-            <FormInput type="number" value={financial.taxRates.gst} onChange={(event) => setFinancial((current) => ({ ...current, taxRates: { ...current.taxRates, gst: Number(event.target.value) } }))} placeholder="18" />
-          </FormField>
-          <FormActions>
-            <Button type="submit" variant="primary">Save Financial Settings</Button>
-          </FormActions>
-        </FormSection>
-      </form>
-    </SettingsCard>
-  )
-}
-
-function InventorySection() {
-  const toast = useToast()
-
-  return (
-    <SettingsCard title="Inventory Settings" subtitle="Stock thresholds and reorder alerts">
-      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); toast.success('Inventory settings saved.') }} noValidate>
-        <FormSection>
-          <FormField label="Low Stock Minimum (units)" hint="Products below this level trigger notifications.">
-            <FormInput type="number" defaultValue="5" aria-label="Low stock minimum" />
-          </FormField>
-          <FormField label="Auto-Expire Stock">
-            <Select value="Enabled" onChange={() => {}} options={[{ value: 'Enabled', label: 'Enabled' }, { value: 'Disabled', label: 'Disabled' }]} />
-          </FormField>
-          <FormActions>
-            <Button type="submit" variant="primary">Save Inventory Settings</Button>
-          </FormActions>
-        </FormSection>
-      </form>
-    </SettingsCard>
-  )
-}
-
-function DocumentSection() {
-  const toast = useToast()
-
-  return (
-    <SettingsCard title="Document Settings" subtitle="Invoice, sales order, and purchase order numbering">
-      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); toast.success('Document settings saved.') }} noValidate>
-        <FormSection>
-          <FormGrid>
-            <FormField label="Invoice Prefix">
-              <FormInput defaultValue="INV" aria-label="Invoice prefix" />
-            </FormField>
-            <FormField label="Sales Order Prefix">
-              <FormInput defaultValue="SO" aria-label="Sales order prefix" />
-            </FormField>
-            <FormField label="Purchase Order Prefix">
-              <FormInput defaultValue="PO" aria-label="Purchase order prefix" />
-            </FormField>
-          </FormGrid>
-          <FormActions>
-            <Button type="submit" variant="primary">Save Document Settings</Button>
-          </FormActions>
-        </FormSection>
-      </form>
-    </SettingsCard>
-  )
+function makeForm(firm = {}) {
+  const defaults = { website: '', dateFormat: 'dd/MM/yyyy', timezone: 'Asia/Kolkata', currency: 'INR', defaultTaxPct: 0, defaultMinStock: 0, invoiceFooter: '' }
+  const numberingDefaults = { sale: 'INV', salesOrder: 'SO', purchase: 'PUR', purchaseOrder: 'PO', quotation: 'QUO', paymentIn: 'RCPT', paymentOut: 'PMT', expense: 'EXP', fundTransfer: 'TRF' }
+  return { name: firm.name ?? '', legalName: firm.legalName ?? '', phone: firm.phone ?? '', email: firm.email ?? '', address: firm.address ?? '', city: firm.city ?? '', state: firm.state ?? '', pincode: firm.pincode ?? firm.pinCode ?? '', gstin: firm.gstin ?? firm.gstNumber ?? '', financialYear: firm.financialYear ?? '', settings: { ...defaults, ...(firm.settings ?? {}) }, numberingSettings: { ...numberingDefaults, ...(firm.numberingSettings ?? {}) } }
 }
 
 function ProfileSection() {
   const toast = useToast()
-  const location = useLocation()
   const { currentUser, updateProfile, updatePassword } = useAuth()
-  const isAccountSettings = location.pathname === '/settings/account'
-  const [form, setForm] = useState(() => ({
-    name: currentUser?.name ?? '',
-    email: currentUser?.email ?? '',
-  }))
-  const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' })
-  const [isSavingProfile, setIsSavingProfile] = useState(false)
-  const [isChangingPassword, setIsChangingPassword] = useState(false)
-
-  const handleSave = async () => {
-    const name = form.name.trim()
-    const email = form.email.trim().toLowerCase()
-    if (name.length < 2) {
-      toast.error('Enter your full name.')
-      return
-    }
-    if (!email || !email.includes('@')) {
-      toast.error('Enter a valid email address.')
-      return
-    }
-    setIsSavingProfile(true)
-    try {
-      await updateProfile({ name, email })
-      toast.success('Profile saved.')
-    } catch (error) {
-      toast.error(error?.message ?? 'Unable to save your profile.')
-    } finally {
-      setIsSavingProfile(false)
-    }
-  }
-
-  const handlePasswordChange = async () => {
-    if (passwordForm.next !== passwordForm.confirm) {
-      toast.error('New passwords do not match.')
-      return
-    }
-    setIsChangingPassword(true)
-    try {
-      await updatePassword(passwordForm.current, passwordForm.next)
-      setPasswordForm({ current: '', next: '', confirm: '' })
-      toast.success('Password updated. Please sign in again.')
-    } catch (error) {
-      toast.error(error?.message ?? 'Unable to update your password.')
-    } finally {
-      setIsChangingPassword(false)
-    }
-  }
-
-  return (
-    <>
-      <SettingsCard title={isAccountSettings ? 'Account Settings' : 'My Profile'} subtitle={isAccountSettings ? 'Manage your sign-in details and account security' : 'Keep your account details up to date'}>
-        <form className="settings-form" onSubmit={(event) => { event.preventDefault(); handleSave() }} noValidate>
-          <FormSection>
-            <div className="settings-profile-summary">
-              <div className="settings-profile-avatar" aria-hidden="true">{(form.name || 'U').slice(0, 1).toUpperCase()}</div>
-              <div>
-                <strong>{form.name || 'Your profile'}</strong>
-                <span>{currentUser?.role ?? 'Workspace user'}</span>
-              </div>
-            </div>
-            <FormGrid>
-              <FormField label="Full Name">
-                <FormInput value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} aria-label="Full name" autoComplete="name" />
-              </FormField>
-              <FormField label="Role">
-                <FormInput value={currentUser?.role ?? ''} aria-label="Role" readOnly />
-              </FormField>
-            </FormGrid>
-            <FormField label="Email">
-              <FormInput type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} aria-label="Email" autoComplete="email" />
-            </FormField>
-            <FormActions>
-              <Button type="submit" variant="primary" disabled={isSavingProfile}>
-                {isSavingProfile ? 'Saving…' : 'Save Profile'}
-              </Button>
-            </FormActions>
-          </FormSection>
-        </form>
-      </SettingsCard>
-      {isAccountSettings && (
-        <SettingsCard title="Password & Security" subtitle="Use a strong password to protect your workspace account">
-          <form className="settings-form" onSubmit={(event) => { event.preventDefault(); handlePasswordChange() }} noValidate>
-            <FormGrid>
-              <FormField label="Current Password">
-                <FormInput type="password" value={passwordForm.current} onChange={(event) => setPasswordForm((current) => ({ ...current, current: event.target.value }))} autoComplete="current-password" />
-              </FormField>
-              <FormField label="New Password" hint="At least 6 characters">
-                <FormInput type="password" value={passwordForm.next} onChange={(event) => setPasswordForm((current) => ({ ...current, next: event.target.value }))} autoComplete="new-password" />
-              </FormField>
-              <FormField label="Confirm New Password">
-                <FormInput type="password" value={passwordForm.confirm} onChange={(event) => setPasswordForm((current) => ({ ...current, confirm: event.target.value }))} autoComplete="new-password" />
-              </FormField>
-            </FormGrid>
-            <FormActions>
-              <Button type="submit" variant="secondary" disabled={isChangingPassword}>
-                {isChangingPassword ? 'Updating…' : 'Update Password'}
-              </Button>
-            </FormActions>
-          </form>
-        </SettingsCard>
-      )}
-    </>
-  )
+  const [form, setForm] = useState({ name: currentUser?.name ?? '', email: currentUser?.email ?? '' })
+  const [password, setPassword] = useState({ currentPassword: '', newPassword: '', confirm: '' })
+  const [saving, setSaving] = useState(false)
+  const saveProfile = async (event) => { event.preventDefault(); if (saving) return; setSaving(true); try { await updateProfile({ name: form.name.trim(), email: form.email.trim().toLowerCase() }); toast.success('Profile saved') } catch (cause) { toast.error(errorMessage(cause, 'Could not save profile')) } finally { setSaving(false) } }
+  const savePassword = async (event) => { event.preventDefault(); if (password.newPassword !== password.confirm) { toast.error('New passwords do not match'); return } setSaving(true); try { await updatePassword(password.currentPassword, password.newPassword); toast.success('Password updated. Please sign in again.') } catch (cause) { toast.error(errorMessage(cause, 'Could not update password')) } finally { setSaving(false) } }
+  return <><Card className="settings-card"><CardBody><h3 className="settings-card__title">My Profile</h3><form className="settings-form" onSubmit={saveProfile}><FormGrid><FormField label="Full Name"><FormInput value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} disabled={saving} /></FormField><FormField label="Email"><FormInput type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} disabled={saving} /></FormField></FormGrid><FormActions><Button type="submit" disabled={saving}>Save Profile</Button></FormActions></form></CardBody></Card><Card className="settings-card"><CardBody><h3 className="settings-card__title">Password &amp; Security</h3><form className="settings-form" onSubmit={savePassword}><FormGrid><FormField label="Current Password"><FormInput type="password" value={password.currentPassword} onChange={(event) => setPassword((current) => ({ ...current, currentPassword: event.target.value }))} disabled={saving} /></FormField><FormField label="New Password"><FormInput type="password" value={password.newPassword} onChange={(event) => setPassword((current) => ({ ...current, newPassword: event.target.value }))} disabled={saving} /></FormField><FormField label="Confirm New Password"><FormInput type="password" value={password.confirm} onChange={(event) => setPassword((current) => ({ ...current, confirm: event.target.value }))} disabled={saving} /></FormField></FormGrid><FormActions><Button type="submit" variant="secondary" disabled={saving}>Update Password</Button></FormActions></form></CardBody></Card></>
 }
 
-function SettingsCard({ title, subtitle, children }) {
-  return (
-    <Card className="settings-card">
-      <CardBody>
-        <div className="settings-card__header">
-          <div>
-            <h3 className="settings-card__title">{title}</h3>
-            {subtitle && <p className="settings-card__subtitle">{subtitle}</p>}
-          </div>
-        </div>
-        {children}
-      </CardBody>
-    </Card>
-  )
+function useFirmContextAndAuth() {
+  const firm = useFirmContext()
+  const { currentUser } = useAuth()
+  return { ...firm, currentUser }
 }

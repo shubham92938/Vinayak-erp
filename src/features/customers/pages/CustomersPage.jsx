@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, ConfirmDialog, useToast } from '../../../components/ui'
 import { useAuth, useFirmContext } from '../../../context/hooks'
-import { hasModulePermission } from '../../../core/accessControl'
-import { downloadCsv } from '../../../utils/csv'
-import { getCustomersCsvRows, getCustomerFields } from '../services/customerService'
+import { hasExportPermission, hasModulePermission } from '../../../core/accessControl'
+import { downloadCsv, errorMessage } from '../../../core/api/firmApi'
 import useCustomers from '../hooks/useCustomers'
 import CustomerTable from '../components/CustomerTable'
 import CustomerForm from '../components/CustomerForm'
@@ -30,7 +29,7 @@ export default function CustomersPage() {
   const canCreateCustomers = hasModulePermission(currentUser, 'Customers', 'create')
   const canEditCustomers = hasModulePermission(currentUser, 'Customers', 'edit')
   const canDeleteCustomers = hasModulePermission(currentUser, 'Customers', 'delete')
-  const canExportCustomers = hasModulePermission(currentUser, 'Customers', 'export')
+  const canExportCustomers = hasExportPermission(currentUser)
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
     ? `/firms/${currentFirmId}/workspace`
     : ''
@@ -41,7 +40,7 @@ export default function CustomersPage() {
     total: customers.length,
     big: customers.filter((customer) => customer.customerType === 'Big Farmer').length,
     small: customers.filter((customer) => customer.customerType === 'Small Farmer').length,
-    active: customers.filter((customer) => customer.status === 'Active').length,
+    active: customers.filter((customer) => String(customer.status).toLowerCase() === 'active').length,
   }
 
   const clearFilters = () => setFilters({ query: '', customerType: 'all', status: 'all', fromDate: '', toDate: '' })
@@ -60,18 +59,19 @@ export default function CustomersPage() {
     if (!canEditCustomers) return
     try {
       const updated = await saveCustomer(customerId, { status })
-      if (updated) toast.success(status === 'Active' ? 'Customer activated' : 'Customer deactivated')
+      if (updated) toast.success(status === 'active' ? 'Customer activated' : 'Customer deactivated')
     } catch (cause) {
       toast.error(cause?.message ?? 'Could not update customer')
     }
   }
 
-  const exportCsv = () => {
-    downloadCsv({
-      filename: 'vinayak-customers.csv',
-      columns: getCustomerFields().map((field) => ({ key: field.key, label: field.label })),
-      rows: getCustomersCsvRows(customers),
-    })
+  const exportCsv = async () => {
+    if (!currentFirmId || !canExportCustomers) return
+    try {
+      await downloadCsv(currentFirmId, 'exports/customers.csv', {}, 'customers.csv')
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'Unable to export customers'))
+    }
   }
 
   return (
@@ -97,7 +97,7 @@ export default function CustomersPage() {
         </div>
       </header>
 
-      {error && <div className="customers-load-error" role="alert">Could not load customers: {error.message}</div>}
+      {error && <div className="customers-load-error" role="alert">Could not load customers: {errorMessage(error)}</div>}
       {loading && <div className="customers-loading" role="status">Loading customers…</div>}
 
       <CustomerTable
@@ -108,11 +108,12 @@ export default function CustomersPage() {
         onRowView={(id) => navigate(`${routePrefix}/customers/${id}`)}
         onRowEdit={canEditCustomers ? (id) => navigate(`${routePrefix}/customers/${id}`) : () => {}}
         onRowDelete={canDeleteCustomers ? (id) => setConfirmState({ type: 'delete', customer: allCustomers.find((entry) => entry.id === id) }) : () => {}}
-        onRowActivate={canEditCustomers ? (id) => handleStatus(id, 'Active') : () => {}}
-        onRowDeactivate={canEditCustomers ? (id) => handleStatus(id, 'Inactive') : () => {}}
+        onRowActivate={canEditCustomers ? (id) => handleStatus(id, 'active') : () => {}}
+        onRowDeactivate={canEditCustomers ? (id) => handleStatus(id, 'inactive') : () => {}}
         canEdit={canEditCustomers}
         canDelete={canDeleteCustomers}
         canExport={canExportCustomers}
+        onExport={exportCsv}
       />
 
       {showAdd && (

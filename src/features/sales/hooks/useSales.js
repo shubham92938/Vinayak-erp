@@ -1,44 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getSalesFiltered as getLocalSalesFiltered } from '../../../core/salesStore'
+import { useCallback, useMemo } from 'react'
 import { useFirmContext } from '../../../context/hooks'
 import { normalizeFarmerType } from '../../../core/farmerSubsidy'
+import useFirmQuery from '../../../hooks/useFirmQuery'
 import { cancelSaleRemote, listSalesRemote } from '../services/saleApiService'
 
 export default function useSales(filters = {}) {
   const { currentFirmId } = useFirmContext()
-  const [remoteSales, setRemoteSales] = useState(() => currentFirmId ? [] : getLocalSalesFiltered(filters))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
-  const [error, setError] = useState(null)
-  const [version, setVersion] = useState(0)
-
-  const refresh = useCallback(async () => {
-    if (!currentFirmId) {
-      setRemoteSales(getLocalSalesFiltered(filters))
-      setLoading(false)
-      setError(null)
-      return getLocalSalesFiltered(filters)
-    }
-
-    setLoading(true)
-    try {
-      const sales = await listSalesRemote(currentFirmId)
-      setRemoteSales(sales)
-      setError(null)
-      return sales
-    } catch (cause) {
-      setRemoteSales([])
-      setError(cause)
-      return []
-    } finally {
-      setLoading(false)
-    }
-  }, [currentFirmId, filters])
-
-  useEffect(() => {
-    // The hook synchronizes its snapshot with the selected firm/API.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh()
-  }, [refresh, version])
+  const fetchSales = useCallback((firmId) => listSalesRemote(firmId, filters), [filters])
+  const {
+    data: remoteSales = [],
+    loading,
+    error,
+    refresh: queryRefresh,
+    setData,
+  } = useFirmQuery(fetchSales, [filters], { initialData: [] })
 
   const sales = useMemo(() => {
     const query = String(filters.search ?? '').trim().toLowerCase()
@@ -58,16 +33,21 @@ export default function useSales(filters = {}) {
       }
       return true
     })
-  }, [remoteSales, filters])
+  }, [filters, remoteSales])
 
   const cancel = useCallback(async (saleId) => {
-    if (currentFirmId) {
-      const updated = await cancelSaleRemote(currentFirmId, saleId)
-      setRemoteSales((current) => current.map((sale) => sale.id === saleId ? updated : sale))
-      return updated
-    }
-    return null
-  }, [currentFirmId])
+    if (!currentFirmId) return null
+    const updated = await cancelSaleRemote(currentFirmId, saleId)
+    setData((current) => current.map((sale) => sale.id === saleId ? updated : sale))
+    return updated
+  }, [currentFirmId, setData])
 
-  return { sales, allSales: remoteSales, loading, error, refresh: () => setVersion((value) => value + 1), cancel }
+  return {
+    sales,
+    allSales: remoteSales,
+    loading,
+    error,
+    refresh: queryRefresh,
+    cancel,
+  }
 }

@@ -10,8 +10,8 @@ import {
   FormTextarea,
 } from '../../../components/forms'
 import { useFirmContext } from '../../../context/hooks'
-import { getCurrentUser, getManageableFirms, isSuperAdmin } from '../../users/utils/userUtils'
 import { CATEGORY_STATUSES, validateCategory } from '../services/categoryService'
+import { errorMessage } from '../../../core/api/firmApi'
 import { getCategorySlug } from '../services/categoryUtils'
 import '../styles/categories.css'
 
@@ -28,23 +28,13 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
   const isCreating = mode === 'add'
   const isEditing = mode === 'edit' && Boolean(category)
 
-  const currentUser = getCurrentUser()
-  const { currentFirmId } = useFirmContext()
-  const isSuperAdminUser = isSuperAdmin(currentUser)
-  const currentUserFirmId = currentUser?.firmId ?? null
-  const defaultFirmId = category?.firmId ?? currentFirmId ?? (isSuperAdminUser ? '' : currentUserFirmId ?? '')
-
-  const firmOptions = getManageableFirms(currentUser).map((firm) => ({
-    value: firm.id,
-    label: `${firm.name} · ${firm.location}`,
-  }))
+  const { currentFirmId, currentFirm } = useFirmContext()
 
   const [form, setForm] = useState(() => ({
     name: category?.name ?? '',
     code: category?.code ?? '',
     description: category?.description ?? '',
     status: category?.status ?? 'active',
-    firmId: defaultFirmId,
   }))
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -55,7 +45,6 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
   const validate = () => {
     const effectiveCode = form.code.trim() || deriveCategoryCode(form.name)
     const serviceErrors = validateCategory({
-      firmId: form.firmId,
       name: form.name,
       code: effectiveCode,
       excludeId: category?.id,
@@ -71,12 +60,6 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
 
     if (!effectiveCode || !CODE_PATTERN.test(effectiveCode)) {
       nextErrors.code = 'Use letters, digits, hyphens or underscores (2-12 characters)'
-    }
-
-    if (!form.firmId) {
-      nextErrors.firmId = 'Firm is required'
-    } else if (!isSuperAdminUser && form.firmId !== currentUserFirmId) {
-      nextErrors.firmId = 'You can only assign categories to your own firm'
     }
 
     if (!form.status) {
@@ -103,7 +86,6 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
       name: form.name.trim(),
       code: (form.code.trim() || deriveCategoryCode(form.name)).toUpperCase(),
       description: form.description?.trim() ?? '',
-      firmId: form.firmId || null,
       status: form.status,
     }
 
@@ -113,8 +95,8 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
         onClose()
         toast.success(isCreating ? 'Category created' : 'Category updated')
       }
-    } catch {
-      toast.error('Could not save category')
+    } catch (cause) {
+      toast.error(errorMessage(cause, 'Could not save category'))
     } finally {
       setIsSubmitting(false)
     }
@@ -192,14 +174,8 @@ export default function CategoryForm({ mode, category, onClose, onSubmit, standa
             <FormTextarea value={form.description} onChange={updateField('description')} placeholder="What belongs in this category?" />
           </FormField>
 
-          <FormField label="Firm" error={errors.firmId} hint={isSuperAdminUser ? 'Super Admin can assign to any firm.' : 'Firm Admin can only assign to their own firm.'} required>
-            <FormSelect
-              value={form.firmId}
-              onChange={updateField('firmId')}
-              options={firmOptions}
-              placeholder={isSuperAdminUser ? 'Select firm' : 'Own firm'}
-              disabled={Boolean(currentUserFirmId) && !isSuperAdminUser}
-            />
+          <FormField label="Firm" hint="Categories belong to the selected firm.">
+            <FormInput value={currentFirm?.name ?? currentFirmId ?? 'No firm selected'} readOnly />
           </FormField>
 
           <FormField label="Status" error={errors.status} required>

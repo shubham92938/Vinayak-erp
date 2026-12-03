@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Users } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import {
   Badge,
   Card,
@@ -15,6 +17,9 @@ import DashboardEmptyState from './DashboardEmptyState'
 import './DashboardPanels.css'
 
 export default function TopCustomers({ customers = [] }) {
+  const { currentFirmId } = useFirmContext()
+  const customersPath = getWorkspaceRoutePath(currentFirmId, '/customers')
+
   return (
     <Card className="dash-panel-card">
       <CardHeader
@@ -99,7 +104,7 @@ export default function TopCustomers({ customers = [] }) {
 
       <CardFooter className="dash-panel-footer">
         <span className="dash-panel-note">Ranked by invoiced sales</span>
-        <Link to="/customers" className="dash-panel-link">
+        <Link to={customersPath} className="dash-panel-link">
           View customers
           <ArrowRight size={14} aria-hidden="true" />
         </Link>

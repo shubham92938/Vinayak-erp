@@ -3,16 +3,11 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
 import { ActionMenu, Badge, Button, Select, useToast } from '../../../components/ui'
 import { DataTable } from '../../../components/data-table'
-import { downloadCsv } from '../../../utils/csv'
-import {
-  formatMoney,
-  confirmPurchaseOrder as confirmLocalPurchaseOrder,
-  orderStock as receiveLocalPurchaseOrder,
-} from '../../../core/purchaseOrderStore'
 import usePurchaseOrders from '../hooks/usePurchaseOrders'
-import { formatDate, getPendingReceiptItems } from './purchaseOrderUtils'
+import { formatMoney, formatDate, getPendingReceiptItems } from './purchaseOrderUtils'
 import '../styles/purchaseOrders.css'
 
 const PURCHASE_ORDER_STATUSES = [
@@ -35,11 +30,9 @@ export default function PurchaseOrdersPage() {
   const { currentUser } = useAuth()
   const { currentFirmId } = useFirmContext()
   const canCreateOrders = hasModulePermission(currentUser, 'Purchase Orders', 'create')
-  // The backend protects confirm/receive with the edit action. Keep the local
-  // approve grant as a compatible UI permission for legacy/demo records.
-  const canApproveOrders = hasModulePermission(currentUser, 'Purchase Orders', 'approve') || hasModulePermission(currentUser, 'Purchase Orders', 'edit')
+  // Confirm and receive are both protected by the backend with the edit action.
+  const canApproveOrders = hasModulePermission(currentUser, 'Purchase Orders', 'edit')
   const canReceiveOrders = hasModulePermission(currentUser, 'Purchase Orders', 'edit')
-  const canExportOrders = hasModulePermission(currentUser, 'Purchase Orders', 'export')
   const [filters, setFilters] = useState({ search: '', status: 'all' })
   const { orders, loading, error, refresh, confirm, receive } = usePurchaseOrders(filters)
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
@@ -55,8 +48,8 @@ export default function PurchaseOrdersPage() {
   const handleApprove = async (order) => {
     if (!canApproveOrders) return
     try {
-      if (currentFirmId) await confirm(order.id)
-      else confirmLocalPurchaseOrder(order.id)
+      if (!currentFirmId) throw new Error('Select a firm before approving the order')
+      await confirm(order.id)
       toast.success('Purchase order approved')
       refresh()
     } catch (cause) {
@@ -75,7 +68,7 @@ export default function PurchaseOrdersPage() {
         }
         await receive(order.id, items)
       } else {
-        receiveLocalPurchaseOrder(order.id, order.items)
+        throw new Error('Select a firm before recording receipt')
       }
       toast.success('Goods received. Stock updated.')
       refresh()
@@ -96,7 +89,6 @@ export default function PurchaseOrdersPage() {
           <div className="purchase-orders-header__actions">
             {canCreateOrders && <Button size="sm" leadingIcon={<Plus size={14} />} onClick={() => navigate(`${routePrefix}/purchase-orders/new`)}>Create Purchase Order</Button>}
             <Button variant="secondary" leadingIcon={<RefreshCw size={14} />} onClick={refresh} disabled={loading}>Refresh</Button>
-            <Button variant="secondary" onClick={() => downloadCsvOrders(orders)} disabled={!canExportOrders}>Export CSV</Button>
           </div>
         </div>
         <div className="purchase-orders-kpi-grid">
@@ -106,7 +98,7 @@ export default function PurchaseOrdersPage() {
         </div>
       </header>
 
-      {error && <div className="purchase-orders-load-error" role="alert">Could not load purchase orders: {error.message}</div>}
+      {error && <div className="purchase-orders-load-error" role="alert">Could not load purchase orders: {errorMessage(error)}</div>}
       {loading && <div className="purchase-orders-loading" role="status">Loading purchase orders…</div>}
 
       <DataTable
@@ -133,35 +125,6 @@ export default function PurchaseOrdersPage() {
     </div>
   )
 }
-
-function downloadCsvOrders(orders) {
-  const rows = orders.map((order) => ({
-    id: order.id,
-    number: order.number,
-    vendorName: order.vendorName,
-    orderDate: order.orderDate,
-    expectedDelivery: order.expectedDelivery ?? '—',
-    subtotal: order.subtotal,
-    taxTotal: order.taxTotal,
-    total: order.total,
-    receivedQty: order.receivedQty ?? 0,
-    status: order.status,
-  }))
-  downloadCsv({ filename: 'vinayak-purchase-orders.csv', columns: CSV_COLUMNS, rows })
-}
-
-const CSV_COLUMNS = [
-  { key: 'id', label: 'ID' },
-  { key: 'number', label: 'Number' },
-  { key: 'vendorName', label: 'Vendor' },
-  { key: 'orderDate', label: 'Order Date' },
-  { key: 'expectedDelivery', label: 'Expected Delivery' },
-  { key: 'subtotal', label: 'Subtotal' },
-  { key: 'taxTotal', label: 'Tax' },
-  { key: 'total', label: 'Total' },
-  { key: 'receivedQty', label: 'Received Qty' },
-  { key: 'status', label: 'Status' },
-]
 
 function buildColumns(navigate, routePrefix, handleApprove, handleReceive, canApproveOrders, canReceiveOrders) {
   return [

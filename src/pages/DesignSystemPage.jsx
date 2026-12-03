@@ -136,7 +136,7 @@ function DesignSystemPage() {
           <dl className="ds-specs" aria-label="Design system specifications">
             <div className="ds-spec">
               <dt>Typeface</dt>
-              <dd>Inter</dd>
+              <dd>Manrope</dd>
             </div>
             <div className="ds-spec">
               <dt>Base size</dt>
@@ -201,7 +201,7 @@ function DesignSystemPage() {
             <Card className="ds-panel">
               <CardHeader
                 title="Typography"
-                description="Inter at a compact scale, with strong weight contrast for hierarchy."
+                description="Manrope at a comfortable scale, with clear numerals and strong weight contrast for hierarchy."
               />
               <CardBody>
                 <div className="ds-type-list">
@@ -519,7 +519,7 @@ function DesignSystemPage() {
 
       <footer className="ds-footer">
         <span>Vinayak ERP · Design foundation</span>
-        <span>Inter · Lucide · Plain CSS</span>
+        <span>Manrope · Lucide · Plain CSS</span>
       </footer>
 
       <Modal

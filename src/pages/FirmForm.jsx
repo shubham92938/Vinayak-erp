@@ -12,10 +12,6 @@ import {
   getFirmId,
   getFirmInitials,
 } from '../config/firms'
-import {
-  isFirmIdAvailable,
-  isFirmNameAvailable,
-} from '../core/firmStore'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^(?:\+91[\s-]?)?[6-9]\d{9}$/
@@ -89,12 +85,10 @@ export default function FirmForm({ mode = 'create', firm = null, onClose, onSubm
 
     if (!name) nextErrors.name = 'Firm name is required'
     else if (name.length < 2) nextErrors.name = 'Firm name must be at least 2 characters'
-    else if (!isFirmNameAvailable(name, firm?.id ?? null)) nextErrors.name = 'This firm name is already in use'
 
     if (!code) nextErrors.code = 'Firm code is required'
     else if (!FIRM_ID_PATTERN.test(code)) nextErrors.code = 'Use lowercase letters, numbers and hyphens only'
     else if (code.length > 20) nextErrors.code = 'Firm code must be 20 characters or fewer'
-    else if (!isEditing && !isFirmIdAvailable(code, firm?.id ?? null)) nextErrors.code = 'This firm code is already in use'
 
     if (!form.businessType) nextErrors.businessType = 'Business type is required'
     if (!form.contactPerson.trim()) nextErrors.contactPerson = 'Contact person is required'

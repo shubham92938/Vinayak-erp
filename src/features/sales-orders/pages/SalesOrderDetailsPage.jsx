@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useFirmContext } from '../../../context/hooks'
 import { hasModulePermission } from '../../../core/accessControl'
+import { errorMessage } from '../../../core/api/firmApi'
+import { loadResource } from '../../../core/firmResources'
+import useFirmQuery from '../../../hooks/useFirmQuery'
+import useFirmResource from '../../../hooks/useFirmResource'
 import { Button, Card, CardBody, useToast } from '../../../components/ui'
-import {
-  cancelSalesOrder as cancelLocalSalesOrder,
-  confirmSalesOrder as confirmLocalSalesOrder,
-  fulfillSalesOrder as fulfillLocalSalesOrder,
-  getSalesOrderById,
-} from '../services/salesOrderService'
 import {
   cancelSalesOrderRemote,
   confirmSalesOrderRemote,
@@ -16,7 +14,6 @@ import {
   fulfillSalesOrderRemote,
   getSalesOrderRemote,
 } from '../services/salesOrderApiService'
-import { listAccountsRemote } from '../../transactions/services/transactionApiService'
 import { formatMoney, formatDate, getSaleOrderTotals } from '../components/salesOrderUtils'
 import '../styles/salesOrders.css'
 
@@ -29,82 +26,28 @@ export default function SalesOrderDetailsPage() {
   const toast = useToast()
   const { currentUser } = useAuth()
   const { currentFirmId } = useFirmContext()
-  const canApprove = hasModulePermission(currentUser, 'Sales Orders', 'approve') || hasModulePermission(currentUser, 'Sales Orders', 'edit')
+  const canApprove = hasModulePermission(currentUser, 'Sales Orders', 'edit')
   const canEdit = hasModulePermission(currentUser, 'Sales Orders', 'edit')
   const [tab, setTab] = useState('Overview')
-  const [order, setOrder] = useState(() => currentFirmId ? null : getSalesOrderById(orderId))
-  const [loading, setLoading] = useState(Boolean(currentFirmId))
-  const [error, setError] = useState(null)
+  const fetchOrder = useCallback((firmId) => getSalesOrderRemote(firmId, orderId), [orderId])
+  const {
+    data: order,
+    loading,
+    error,
+    setData: setOrder,
+  } = useFirmQuery(fetchOrder, [orderId], { initialData: null })
+  const accountsResource = useFirmResource('accounts')
+  const accounts = accountsResource.items.filter((account) => String(account.status ?? 'active').toLowerCase() === 'active')
+  const accountsLoading = accountsResource.loading
   const [fulfillQty, setFulfillQty] = useState('')
   const [fulfilledDetails, setFulfilledDetails] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [accounts, setAccounts] = useState([])
-  const [accountsLoading, setAccountsLoading] = useState(false)
   const [advanceAccountId, setAdvanceAccountId] = useState('')
   const routePrefix = location.pathname.startsWith('/firms/') && currentFirmId
     ? `/firms/${currentFirmId}/workspace`
     : ''
   const isRecordedOrdersRoute = location.pathname.includes('/orders/details/') || new URLSearchParams(location.search).get('source') === 'orders'
 
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId) {
-      // Keep the legacy compatibility route backed by the local store.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOrder(getSalesOrderById(orderId))
-      setLoading(false)
-      return () => { active = false }
-    }
-
-    setLoading(true)
-    getSalesOrderRemote(currentFirmId, orderId)
-      .then((record) => {
-        if (active) {
-          setOrder(record)
-          setError(null)
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setOrder(null)
-          setError(cause)
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => { active = false }
-  }, [currentFirmId, orderId])
-
-  useEffect(() => {
-    let active = true
-    if (!currentFirmId || !order || Number(order.advance ?? 0) <= 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAccounts([])
-      setAdvanceAccountId('')
-      setAccountsLoading(false)
-      return () => { active = false }
-    }
-
-    setAccountsLoading(true)
-    listAccountsRemote(currentFirmId)
-      .then((rows) => {
-        if (active) {
-          const activeRows = rows.filter((account) => String(account.status ?? 'active').toLowerCase() !== 'inactive')
-          setAccounts(activeRows)
-          setAdvanceAccountId((current) => current || activeRows[0]?.id || '')
-        }
-      })
-      .catch(() => {
-        if (active) setAccounts([])
-      })
-      .finally(() => {
-        if (active) setAccountsLoading(false)
-      })
-
-    return () => { active = false }
-  }, [currentFirmId, order])
 
   const goBack = () => navigate(`${routePrefix}/${isRecordedOrdersRoute ? 'orders' : 'sales-orders'}`)
 
@@ -116,7 +59,7 @@ export default function SalesOrderDetailsPage() {
     return (
       <div className="sales-orders-page">
         <h1>Order not found</h1>
-        <p className="sales-orders-load-error">{error?.message ?? 'The selected sales order is not available in the current firm.'}</p>
+        <p className="sales-orders-load-error">{errorMessage(error, 'The selected sales order is not available in the current firm.')}</p>
         <Button variant="secondary" onClick={goBack}>Back to Sales Orders</Button>
       </div>
     )
@@ -135,16 +78,16 @@ export default function SalesOrderDetailsPage() {
 
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await fulfillSalesOrderRemote(currentFirmId, order.id, buildFulfillmentItems(order, targetQty))
-        : fulfillLocalSalesOrder(order.id, targetQty)
+      if (!currentFirmId) throw new Error('Select a firm before recording fulfillment')
+      const updated = await fulfillSalesOrderRemote(currentFirmId, order.id, buildFulfillmentItems(order, targetQty))
       if (!updated) throw new Error('Could not record fulfillment')
       setOrder(updated)
+      void loadResource('products', { force: true }).catch(() => undefined)
       setFulfilledDetails(true)
       setFulfillQty('')
       toast.success('Fulfillment recorded')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not record fulfillment')
+      toast.error(errorMessage(cause, 'Could not record fulfillment'))
     } finally {
       setSaving(false)
     }
@@ -154,14 +97,13 @@ export default function SalesOrderDetailsPage() {
     if (!canApprove || saving) return
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await confirmSalesOrderRemote(currentFirmId, order.id)
-        : confirmLocalSalesOrder(order.id)
+      if (!currentFirmId) throw new Error('Select a firm before confirming the order')
+      const updated = await confirmSalesOrderRemote(currentFirmId, order.id)
       if (!updated) throw new Error('Could not confirm order')
       setOrder(updated)
       toast.success('Sales order confirmed')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not confirm order')
+      toast.error(errorMessage(cause, 'Could not confirm order'))
     } finally {
       setSaving(false)
     }
@@ -171,14 +113,13 @@ export default function SalesOrderDetailsPage() {
     if (!canEdit || saving) return
     setSaving(true)
     try {
-      const updated = currentFirmId
-        ? await cancelSalesOrderRemote(currentFirmId, order.id)
-        : cancelLocalSalesOrder(order.id)
+      if (!currentFirmId) throw new Error('Select a firm before cancelling the order')
+      const updated = await cancelSalesOrderRemote(currentFirmId, order.id)
       if (!updated) throw new Error('Could not cancel order')
       setOrder(updated)
       toast.success('Sales order cancelled')
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not cancel order')
+      toast.error(errorMessage(cause, 'Could not cancel order'))
     } finally {
       setSaving(false)
     }
@@ -194,10 +135,15 @@ export default function SalesOrderDetailsPage() {
     setSaving(true)
     try {
       const sale = await convertSalesOrderToSaleRemote(currentFirmId, order.id, advanceAccountId)
+      await Promise.all([
+        loadResource('products', { force: true }).catch(() => undefined),
+        loadResource('customers', { force: true }).catch(() => undefined),
+        loadResource('accounts', { force: true }).catch(() => undefined),
+      ])
       toast.success(`Sales order converted to ${sale.number}`)
       navigate(`${routePrefix}/sales/${sale.id}`)
     } catch (cause) {
-      toast.error(cause?.message ?? 'Could not convert sales order')
+      toast.error(errorMessage(cause, 'Could not convert sales order'))
     } finally {
       setSaving(false)
     }

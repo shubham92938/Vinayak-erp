@@ -1,77 +1,87 @@
-import { useMemo, useState } from 'react'
-import * as categoryService from '../services/categoryService'
+import { useCallback, useMemo, useState } from 'react'
 import { useAuth, useFirmContext } from '../../../context/hooks'
+import { canAccessRecord, enforceCreateFirmId } from '../../../core/accessControl'
 import {
-  canAccessRecord,
-  enforceCreateFirmId,
-  filterRecordsForUser,
-  getDataPermission,
-} from '../../../core/accessControl'
+  removeResourceItem,
+  upsertResourceItem,
+} from '../../../core/firmResources'
+import useFirmResource from '../../../hooks/useFirmResource'
+import {
+  createCategoryRemote,
+  deleteCategoryRemote,
+  filterCategories,
+  updateCategoryRemote,
+} from '../services/categoryService'
 
 const initialFilters = { search: '', firmId: 'all', status: 'all' }
 
 export function useCategories() {
   const { currentUser } = useAuth()
   const { currentFirmId } = useFirmContext()
-  const [allCategories, setCategories] = useState(() => categoryService.getAllCategoriesWithProductCounts())
+  const { items: allCategories, loading, error, refresh } = useFirmResource('categories')
+  const { items: products } = useFirmResource('products')
   const [filters, setFilters] = useState(initialFilters)
 
-  const canViewAllCategories = getDataPermission(currentUser, 'Categories', 'view', 'all')
-  // Keep the active workspace isolated even when the user can administer all
-  // firms. A null scope is only used before a workspace is selected.
-  const categoryFirmScope = currentFirmId ?? (currentUser?.role === 'super_admin' || canViewAllCategories ? null : currentFirmId)
-  const scopedCategories = useMemo(
-    () => filterRecordsForUser(allCategories, currentUser, 'Categories', 'view', categoryFirmScope),
-    [allCategories, currentUser, categoryFirmScope],
-  )
-  const visibleCategories = useMemo(
-    () => categoryService.filterCategories(scopedCategories, filters),
-    [scopedCategories, filters],
+  const categoriesWithCounts = useMemo(() => allCategories.map((category) => ({
+    ...category,
+    productCount: products.filter((product) => product.categoryId === category.id).length,
+  })), [allCategories, products])
+
+  const categories = useMemo(
+    () => filterCategories(categoriesWithCounts, filters),
+    [categoriesWithCounts, filters],
   )
 
-  const refresh = () => setCategories(categoryService.getAllCategoriesWithProductCounts())
-
-  const saveCategory = (categoryId, categoryData) => {
-    const category = scopedCategories.find((entry) => entry.id === categoryId)
-    if (!category || !canAccessRecord(currentUser, category, 'Categories', 'edit')) return null
-    const updated = categoryService.updateCategory(categoryId, { ...categoryData, firmId: category.firmId })
-    if (updated) refresh()
+  const saveCategory = useCallback(async (categoryId, data) => {
+    const existing = allCategories.find((entry) => entry.id === categoryId)
+    if (!currentFirmId || !existing || !canAccessRecord(currentUser, existing, 'Categories', 'edit')) return null
+    const updated = await updateCategoryRemote(currentFirmId, categoryId, data)
+    upsertResourceItem('categories', updated, currentFirmId)
     return updated
-  }
+  }, [allCategories, currentFirmId, currentUser])
 
-  const createCategory = (categoryData) => {
-    const firmId = enforceCreateFirmId(currentUser, categoryData.firmId ?? currentFirmId, 'Categories')
+  const createCategory = useCallback(async (data) => {
+    const firmId = enforceCreateFirmId(currentUser, currentFirmId, 'Categories')
     if (!firmId || !canAccessRecord(currentUser, { firmId }, 'Categories', 'create')) return null
-    const category = categoryService.createCategory({ ...categoryData, firmId })
-    refresh()
-    return category
-  }
+    const created = await createCategoryRemote(firmId, data)
+    upsertResourceItem('categories', created, firmId)
+    return created
+  }, [currentFirmId, currentUser])
 
-  const deleteCategory = (categoryId) => {
-    const category = scopedCategories.find((entry) => entry.id === categoryId)
-    if (!category || !canAccessRecord(currentUser, category, 'Categories', 'delete')) return { deleted: false }
-    const result = categoryService.deleteCategory(categoryId)
-    if (result.deleted) refresh()
-    return result
-  }
+  const deleteCategory = useCallback(async (categoryId) => {
+    const category = allCategories.find((entry) => entry.id === categoryId)
+    if (!currentFirmId || !category || !canAccessRecord(currentUser, category, 'Categories', 'delete')) {
+      return { deleted: false }
+    }
+    await deleteCategoryRemote(currentFirmId, categoryId)
+    removeResourceItem('categories', categoryId, currentFirmId)
+    return { deleted: true }
+  }, [allCategories, currentFirmId, currentUser])
 
-  const toggleCategoryStatus = (categoryId) => {
-    const category = scopedCategories.find((entry) => entry.id === categoryId)
-    if (!category || !canAccessRecord(currentUser, category, 'Categories', 'edit')) return null
-    const updated = categoryService.toggleCategoryStatus(categoryId)
-    refresh()
+  const toggleCategoryStatus = useCallback(async (categoryId) => {
+    const category = allCategories.find((entry) => entry.id === categoryId)
+    if (!currentFirmId || !category || !canAccessRecord(currentUser, category, 'Categories', 'edit')) return null
+    const updated = await updateCategoryRemote(currentFirmId, categoryId, {
+      ...category,
+      status: category.status === 'active' ? 'inactive' : 'active',
+    })
+    upsertResourceItem('categories', updated, currentFirmId)
     return updated
-  }
+  }, [allCategories, currentFirmId, currentUser])
 
   return {
-    categories: visibleCategories,
+    categories,
+    allCategories: categoriesWithCounts,
     filters,
     setFilters,
     saveCategory,
     createCategory,
     deleteCategory,
     toggleCategoryStatus,
-    getCategoryById: (categoryId) => scopedCategories.find((category) => category.id === categoryId) ?? null,
-    getCategoriesWithProductCounts: () => scopedCategories,
+    refresh,
+    loading,
+    error,
+    getCategoryById: (categoryId) => allCategories.find((category) => category.id === categoryId) ?? null,
+    getCategoriesWithProductCounts: () => categoriesWithCounts,
   }
 }

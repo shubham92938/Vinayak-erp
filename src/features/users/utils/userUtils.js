@@ -1,11 +1,5 @@
 import { getFirmId } from '../../../config/firms'
-import { getFirms } from '../../../core/firmStore'
 import { USER_ACTIVITY_DEMO_DATA } from '../data/userActivityDemoData'
-import {
-  DEFAULT_USER_ID,
-  getCurrentAuthenticatedUser,
-  getUserById,
-} from '../services/userService'
 
 export function isSuperAdmin(user) {
   return user?.role === 'super_admin'
@@ -15,12 +9,13 @@ export function isFirmAdmin(user) {
   return user?.role === 'firm_admin'
 }
 
+// These helpers remain for non-workspace compatibility. Live user screens pass
+// the firm list from useFirmContext instead of reading demo firm storage.
 export function getCurrentUser() {
-  return getCurrentAuthenticatedUser() ?? null
+  return null
 }
 
-export function getManageableFirms(user = getCurrentUser()) {
-  const firms = getFirms()
+export function getManageableFirms(user = null, firms = []) {
   return isSuperAdmin(user)
     ? firms
     : user?.firmId
@@ -28,9 +23,9 @@ export function getManageableFirms(user = getCurrentUser()) {
       : []
 }
 
-export function getFirmLabel(firmId) {
+export function getFirmLabel(firmId, firms = []) {
   if (!firmId) return '—'
-  return getFirms().find((firm) => getFirmId(firm) === firmId)?.name ?? firmId
+  return firms.find((firm) => getFirmId(firm) === firmId)?.name ?? firmId
 }
 
 export function getInitials(name) {
@@ -51,13 +46,13 @@ export function formatUserDate(value, locale = 'en-IN') {
   }).format(parsed)
 }
 
-export function filterUsers(users, filters = {}) {
+export function filterUsers(users, filters = {}, firms = []) {
   const { search, firmId, role, status } = filters
   const query = String(search || '').trim().toLocaleLowerCase()
 
   return users.filter((user) => {
     if (query) {
-      const haystack = [user.name, user.email, user.phone, getFirmLabel(user.firmId)]
+      const haystack = [user.name, user.email, user.phone, getFirmLabel(user.firmId, firms)]
         .filter(Boolean)
         .join(' ')
         .toLocaleLowerCase()
@@ -89,5 +84,3 @@ export const USER_CSV_COLUMNS = [
   { key: 'lastLogin', label: 'Last Login' },
   { key: 'createdAt', label: 'Created Date' },
 ]
-
-export { DEFAULT_USER_ID, getUserById }

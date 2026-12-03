@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import BrandLockup from '../components/brand/BrandLockup'
 import ThemeToggle from '../components/theme/ThemeToggle'
@@ -46,14 +54,24 @@ export default function LoginPage() {
     <div className="login-page">
       <section className="login-page__showcase" aria-label="Vinayak ERP">
         <div className="login-page__brand"><BrandLockup tone="light" size="lg" /></div>
+        <div className="login-page__signal" aria-label="Workspace status">
+          <span><i aria-hidden="true" /> Workspace secure</span>
+          <span>Built for focused operations</span>
+        </div>
         <div className="login-page__showcase-copy">
           <span className="login-page__showcase-kicker"><Sparkles size={14} aria-hidden="true" /> Operations, made clearer</span>
           <h1>Run every firm<br /><em>with clarity.</em></h1>
           <p>One calm workspace for products, sales, purchases, and the people who keep your business moving.</p>
-          <ul className="login-page__proof-points">
-            <li><ShieldCheck size={16} aria-hidden="true" /> Firm-aware access</li>
-            <li><ShieldCheck size={16} aria-hidden="true" /> A single source of truth</li>
-          </ul>
+          <div className="login-page__insights" aria-label="Workspace benefits">
+            <article>
+              <span className="login-page__insight-icon"><ShieldCheck size={16} aria-hidden="true" /></span>
+              <span><strong>Firm-scoped</strong><small>Everyone sees what belongs to them.</small></span>
+            </article>
+            <article>
+              <span className="login-page__insight-icon"><ArrowRight size={16} aria-hidden="true" /></span>
+              <span><strong>One clear flow</strong><small>From stock to sale, without the noise.</small></span>
+            </article>
+          </div>
         </div>
         <div className="login-page__showcase-footer">
           <span>VINAYAK ERP</span>
@@ -65,13 +83,16 @@ export default function LoginPage() {
         <ThemeToggle className="login-card-shell__theme-toggle" />
         <div className="login-card">
           <div className="login-card__header">
-            <span className="login-card__kicker"><LockKeyhole size={14} aria-hidden="true" /> Secure workspace</span>
-            <h2>Welcome back</h2>
+            <div className="login-card__header-row">
+              <span className="login-card__kicker"><LockKeyhole size={14} aria-hidden="true" /> Secure workspace</span>
+              <span className="login-card__availability"><i aria-hidden="true" /> Online</span>
+            </div>
+            <h2>Welcome back<span>.</span></h2>
             <p>Sign in to continue to your workspace.</p>
           </div>
           <form className="login-form" onSubmit={submit} noValidate>
             <label className="login-field">
-              <span>Email Address</span>
+              <span className="login-field__label"><Mail size={14} aria-hidden="true" /> Work email</span>
               <input
                 type="email"
                 value={email}
@@ -83,7 +104,7 @@ export default function LoginPage() {
             </label>
 
             <label className="login-field">
-              <span>Password</span>
+              <span className="login-field__label"><LockKeyhole size={14} aria-hidden="true" /> Password</span>
               <span className="login-password">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -106,7 +127,8 @@ export default function LoginPage() {
 
             {error && <p className="login-form__error" role="alert">{error}</p>}
             <button type="submit" className="login-submit" disabled={isSubmitting || !authReady}>
-              {!authReady ? 'Checking session…' : isSubmitting ? 'Signing in…' : 'Sign In'}
+              <span>{!authReady ? 'Checking session…' : isSubmitting ? 'Signing in…' : 'Sign in to workspace'}</span>
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
             <div className="login-form__links">
               <button
@@ -119,7 +141,7 @@ export default function LoginPage() {
               <span className="login-form__signup">New here? <Link to="/signup">Create account</Link></span>
             </div>
           </form>
-          <p className="login-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Your workspace data stays scoped to your firm.</p>
+          <p className="login-card__footnote"><ShieldCheck size={13} aria-hidden="true" /> Your workspace data is scoped to your firm by default.</p>
         </div>
       </main>
     </div>

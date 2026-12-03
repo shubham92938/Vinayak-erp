@@ -1,11 +1,15 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search, SearchX } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../config/navigation'
+import { useFirmContext } from '../context/hooks'
 import { Button, Card, CardBody, Input } from '../components/ui'
 import './PlaceholderPage.css'
 import './SearchPage.css'
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { currentFirmId } = useFirmContext()
+  const dashboardPath = getWorkspaceRoutePath(currentFirmId, '/dashboard')
   const query = searchParams.get('q') ?? ''
 
   const handleSubmit = (event) => {
@@ -72,7 +76,7 @@ export default function SearchPage() {
             </>
           )}
 
-          <Link to="/dashboard" className="search-page__link">
+          <Link to={dashboardPath} className="search-page__link">
             Return to overview
           </Link>
         </CardBody>

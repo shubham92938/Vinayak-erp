@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Boxes } from 'lucide-react'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import {
   Badge,
   Card,
@@ -14,6 +16,8 @@ import './DashboardPanels.css'
 const VISIBLE_ROWS = 6
 
 export default function InventoryAlerts({ inventory, loading = false }) {
+  const { currentFirmId } = useFirmContext()
+  const inventoryPath = getWorkspaceRoutePath(currentFirmId, '/inventory/stock-in')
   const items = inventory?.items ?? []
   const total = inventory?.total ?? items.length
   const attentionCount = inventory?.attentionCount ?? 0
@@ -108,7 +112,7 @@ export default function InventoryAlerts({ inventory, loading = false }) {
           Current stock snapshot · not date filtered
         </span>
         <Link
-          to="/inventory/stock-in"
+          to={inventoryPath}
           className="dash-panel-link"
           aria-label="View inventory"
         >

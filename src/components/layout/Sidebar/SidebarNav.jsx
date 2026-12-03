@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { NAV_SECTIONS, getActiveNavigationPath, getWorkspaceRoutePath } from '../../../config/navigation'
 import { useAuth, useFirmContext } from '../../../context/hooks'
-import { hasModulePermission } from '../../../core/accessControl'
+import { canAccessUsers, hasModulePermission } from '../../../core/accessControl'
 import SidebarGroup from './SidebarGroup'
 import SidebarLink from './SidebarLink'
 
@@ -43,15 +43,19 @@ export default function SidebarNav({
     items: section.items
       .map((item) => {
         if (!item.children) return item
-        const children = item.children.filter((child) =>
-          hasModulePermission(currentUser, getModuleId(child), 'view'),
-        )
+        const children = item.children.filter((child) => (
+          (!child.superAdminOnly || canAccessUsers(currentUser))
+          && hasModulePermission(currentUser, getModuleId(child), 'view')
+        ))
         return { ...item, children }
       })
       .filter((item) => (
-        item.children
-          ? item.children.length > 0
-          : hasModulePermission(currentUser, getModuleId(item), 'view')
+        (!item.superAdminOnly || canAccessUsers(currentUser))
+        && (
+          item.children
+            ? item.children.length > 0
+            : hasModulePermission(currentUser, getModuleId(item), 'view')
+        )
       )),
   })).filter((section) => section.items.length > 0), [currentUser])
 

@@ -1,5 +1,6 @@
 import { Edit3, Eye, Trash2 } from 'lucide-react'
 import { RecordedTable } from '../../../components/recorded'
+import { useFirmContext } from '../../../context/hooks'
 import { getFirmLabel } from '../../users/utils/userUtils'
 import { formatPrice, getStockStatus, productImageUrl } from '../utils/productUtils'
 
@@ -25,6 +26,7 @@ export default function ProductTable({
   canEdit = true,
   canDelete = true,
 }) {
+  const { accessibleFirms } = useFirmContext()
   const categoriesById = Object.fromEntries(categories.map((category) => [category.id, category]))
 
   const columns = [
@@ -46,7 +48,7 @@ export default function ProductTable({
       key: 'firm',
       label: 'Firm(Admin)',
       minWidth: '92px',
-      render: (product) => <span className="recorded-product__firm">{getFirmLabel(product.firmId)}</span>,
+      render: (product) => <span className="recorded-product__firm">{getFirmLabel(product.firmId, accessibleFirms)}</span>,
     },
     {
       key: 'name',
@@ -140,7 +142,7 @@ export default function ProductTable({
         product.unit,
         categoriesById[product.categoryId]?.name,
         categoriesById[product.categoryId]?.code,
-        getFirmLabel(product.firmId),
+        getFirmLabel(product.firmId, accessibleFirms),
       ]}
       searchPlaceholder="Name, code, category or keyword"
       searchLabel="Search products by name, code, category or keyword"

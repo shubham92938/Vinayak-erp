@@ -17,6 +17,8 @@ import {
   Modal,
   Select,
 } from '../../../components/ui'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import {
   PAYMENT_STATUSES,
   PAYMENT_STATUS_OPTIONS,
@@ -45,6 +47,8 @@ export default function RecentTransactions({
   rangeLabel,
 }) {
   const navigate = useNavigate()
+  const { currentFirmId } = useFirmContext()
+  const transactionsPath = getWorkspaceRoutePath(currentFirmId, '/transactions')
   const [selected, setSelected] = useState(null)
   const visibleRows = useMemo(
     () => transactions.slice(0, VISIBLE_ROWS),
@@ -73,7 +77,7 @@ export default function RecentTransactions({
             variant="secondary"
             size="sm"
             trailingIcon={<ArrowUpRight size={14} />}
-            onClick={() => navigate('/transactions')}
+            onClick={() => navigate(transactionsPath)}
           >
             View all
           </Button>
@@ -277,7 +281,7 @@ export default function RecentTransactions({
               size="sm"
               onClick={() => {
                 closeDetails()
-                navigate('/transactions')
+                navigate(transactionsPath)
               }}
             >
               Open transactions

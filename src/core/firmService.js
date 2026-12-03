@@ -58,7 +58,10 @@ export async function listFirms() {
   if (listPromise) return listPromise
 
   listPromise = apiGet('/me/firms')
-    .then(({ data }) => (Array.isArray(data) ? data.map(normalizeFirm) : []))
+    .then(({ data }) => {
+      const rows = Array.isArray(data) ? data : data?.items
+      return (Array.isArray(rows) ? rows : []).map(normalizeFirm)
+    })
     .finally(() => {
       listPromise = null
     })
@@ -78,6 +81,11 @@ export async function createFirm(firmData) {
 
 export async function updateFirm(firmId, firmData) {
   const result = await apiPatch(`/firms/${encodeURIComponent(firmId)}`, toFirmInput(firmData))
+  return normalizeFirm(result.data)
+}
+
+export async function patchFirm(firmId, partial = {}) {
+  const result = await apiPatch(`/firms/${encodeURIComponent(firmId)}`, partial)
   return normalizeFirm(result.data)
 }
 

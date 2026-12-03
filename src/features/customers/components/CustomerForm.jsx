@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { Button, Modal, useToast } from '../../../components/ui'
 import { FormActions, FormField, FormGrid, FormInput, FormSelect, FormTextarea } from '../../../components/forms'
-import { createCustomer as createLocalCustomer, saveCustomer as saveLocalCustomer } from '../../../core/store'
 import {
   BIG_FARMER_MIN_HECTARES,
   FARMER_TYPES,
@@ -11,8 +10,8 @@ import {
   normalizeLandArea,
 } from '../../../core/farmerSubsidy'
 import { createCustomerRemote, updateCustomerRemote } from '../services/customerApiService'
-import { useAuth, useFirmContext } from '../../../context/hooks'
-import { canAccessRecord, enforceCreateFirmId } from '../../../core/accessControl'
+import { useFirmContext } from '../../../context/hooks'
+import { errorMessage } from '../../../core/api/firmApi'
 import '../styles/customers.css'
 
 const PHONE_PATTERN = /^\+?[0-9][0-9\s()+-]{8,}$/
@@ -28,7 +27,6 @@ const initialForm = (customer) => ({
 export default function CustomerForm({ customer, onClose, onSave }) {
   const toast = useToast()
   const formId = useId()
-  const { currentUser } = useAuth()
   const { currentFirmId } = useFirmContext()
   const isEditing = Boolean(customer && customer.id)
   const [form, setForm] = useState(() => initialForm(customer))
@@ -80,36 +78,21 @@ export default function CustomerForm({ customer, onClose, onSave }) {
       address: form.address.trim(),
       phone: form.phone.trim(),
       customerType: normalizeFarmerType(form.customerType),
-      type: normalizeFarmerType(form.customerType),
       landAreaHectares: normalizeLandArea(form.landAreaHectares),
-      firmId: customer?.firmId ?? currentFirmId ?? currentUser?.firmId ?? undefined,
+      notes: customer?.notes ?? '',
     }
 
     try {
-      const firmId = isEditing
-        ? customer?.firmId ?? currentFirmId
-        : enforceCreateFirmId(currentUser, customerData.firmId, 'Customers')
-      if (!firmId || !canAccessRecord(currentUser, { firmId }, 'Customers', isEditing ? 'edit' : 'create')) {
-        throw new Error('You do not have permission to save this customer')
-      }
-
-      let saved
-      if (currentFirmId) {
-        saved = isEditing
-          ? await updateCustomerRemote(currentFirmId, customer.id, customerData, customer)
-          : await createCustomerRemote(currentFirmId, customerData)
-      } else {
-        saved = isEditing
-          ? saveLocalCustomer(customer.id, { ...customerData, firmId })
-          : createLocalCustomer({ ...customerData, firmId })
-      }
-
+      if (!currentFirmId) throw new Error('Select a firm before saving a customer')
+      const saved = isEditing
+        ? await updateCustomerRemote(currentFirmId, customer.id, customerData, customer)
+        : await createCustomerRemote(currentFirmId, customerData)
       if (!saved) throw new Error('Could not save customer')
       onSave?.(saved)
       onClose()
       toast.success(isEditing ? 'Customer updated' : 'Customer created')
     } catch (error) {
-      toast.error(error?.message ?? 'Could not save customer')
+      toast.error(errorMessage(error, 'Could not save customer'))
     } finally {
       setIsSubmitting(false)
     }

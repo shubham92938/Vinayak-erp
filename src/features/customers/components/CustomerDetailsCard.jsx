@@ -21,7 +21,7 @@ export default function CustomerDetailsCard({ customer, children }) {
             <p className="customers-detail-title">{customer.name}</p>
             <p className="customers-detail-code">{customer.phone || 'No phone number'}</p>
           </div>
-          <Badge variant={customer.status === 'Active' ? 'success' : 'neutral'} size="sm">
+          <Badge variant={String(customer.status).toLowerCase() === 'active' ? 'success' : 'neutral'} size="sm">
             {customer.status}
           </Badge>
         </div>

@@ -62,7 +62,7 @@ function constrainAccessPolicy(currentUser, accessPolicy = {}) {
 
 export function useUsers() {
   const { currentUser, userVersion } = useAppContext()
-  const { currentFirmId } = useFirmContext()
+  const { currentFirmId, accessibleFirms } = useFirmContext()
   const [allUsers, setAllUsers] = useState([])
   const [filters, setFilters] = useState(initialFilters)
   const [loading, setLoading] = useState(false)
@@ -98,7 +98,7 @@ export function useUsers() {
     () => allUsers.filter((user) => canSeeUser(currentUser, user)),
     [allUsers, currentUser],
   )
-  const visibleUsers = filterUsers(scopedUsers, filters)
+  const visibleUsers = filterUsers(scopedUsers, filters, accessibleFirms)
 
   const replaceUser = (updated) => {
     if (!updated) return null

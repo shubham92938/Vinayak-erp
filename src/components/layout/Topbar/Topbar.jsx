@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Input } from '../../ui'
+import { getWorkspaceRoutePath } from '../../../config/navigation'
+import { useFirmContext } from '../../../context/hooks'
 import Breadcrumbs from '../Breadcrumbs/Breadcrumbs'
 import FirmSwitcher from '../FirmSwitcher/FirmSwitcher'
 import NotificationButton from '../NotificationButton/NotificationButton'
@@ -11,6 +13,7 @@ import './Topbar.css'
 
 export default function Topbar({ collapsed, isMobile, onToggleSidebar }) {
   const navigate = useNavigate()
+  const { currentFirmId } = useFirmContext()
   const [query, setQuery] = useState('')
 
   const ToggleIcon = isMobile
@@ -28,7 +31,8 @@ export default function Topbar({ collapsed, isMobile, onToggleSidebar }) {
   const handleSearch = (event) => {
     event.preventDefault()
     const value = query.trim()
-    navigate(value ? `/search?q=${encodeURIComponent(value)}` : '/search')
+    const searchPath = getWorkspaceRoutePath(currentFirmId, '/search')
+    navigate(value ? `${searchPath}?q=${encodeURIComponent(value)}` : searchPath)
   }
 
   return (
@@ -68,7 +72,7 @@ export default function Topbar({ collapsed, isMobile, onToggleSidebar }) {
           variant="ghost"
           iconOnly
           className="topbar-search__mobile"
-          onClick={() => navigate('/search')}
+          onClick={() => navigate(getWorkspaceRoutePath(currentFirmId, '/search'))}
           aria-label="Search workspace"
           title="Search workspace"
         >
