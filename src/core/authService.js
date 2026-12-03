@@ -71,7 +71,8 @@ function addFirmPermissionAlias(result, permission) {
 
 function normalizeFirmPermissions(value, permissionStrings = []) {
   const normalized = {}
-  permissionStrings.forEach((permission) => addFirmPermissionAlias(normalized, permission))
+  const safePermissionStrings = Array.isArray(permissionStrings) ? permissionStrings : []
+  safePermissionStrings.forEach((permission) => addFirmPermissionAlias(normalized, permission))
 
   if (!value || typeof value !== 'object') return normalized
 
