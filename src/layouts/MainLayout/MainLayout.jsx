@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from '../../components/layout/Sidebar/Sidebar'
 import Topbar from '../../components/layout/Topbar/Topbar'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import './MainLayout.css'
 
 export default function MainLayout() {
+  const location = useLocation()
   const isMobile = useMediaQuery('(max-width: 768px)')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -47,7 +48,9 @@ export default function MainLayout() {
           onToggleSidebar={toggleSidebar}
         />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>
-          <Outlet />
+          <div key={`${location.pathname}${location.search}`} className="page-transition">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

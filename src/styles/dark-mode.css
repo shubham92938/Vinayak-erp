@@ -1,163 +1,143 @@
 /* --------------------------------------------------------------------------
-   Dark theme contract
+   Vinayak ERP dark theme
 
-   A few of the older workflow screens still carry presentation colors in
-   feature-local stylesheets. This file is deliberately loaded last so those
-   screens receive the same readable text, control, surface, table and status
-   treatment as the token-based UI primitives.
+   This file is loaded after the feature styles. Older screens still contain
+   light-mode presentation values, so dark mode is intentionally explicit:
+   every workspace surface, control, table, status and dashboard card gets a
+   readable dark counterpart instead of inheriting a white fallback.
    -------------------------------------------------------------------------- */
 
 [data-theme='dark'] {
   color-scheme: dark;
 }
 
-[data-theme='dark'] :is(
-  .app-shell,
-  .website-shell,
-  .website-content,
-  .firm-home,
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .page,
-  .search-page,
-  .not-found,
-  .placeholder-page,
-  .ds-shell,
-  .components-preview,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
+[data-theme='dark'] body,
+[data-theme='dark'] #root {
+  color: var(--color-text-primary);
+  background: var(--color-background);
+}
+
+/* Workspace chrome ------------------------------------------------------- */
+
+[data-theme='dark'] .app-shell {
+  color: var(--color-text-primary);
+  background:
+    radial-gradient(circle at 92% 0%, rgba(45, 212, 191, 0.07), transparent 30rem),
+    var(--color-background);
+}
+
+[data-theme='dark'] .app-shell__content {
+  background: transparent;
+}
+
+[data-theme='dark'] .app-topbar {
+  background: rgba(15, 27, 44, 0.9);
+  border-bottom-color: var(--color-border);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
+}
+
+[data-theme='dark'] .app-sidebar {
+  background: #0e1a2b;
+  border-right-color: var(--color-border);
+}
+
+[data-theme='dark'] .app-sidebar__header,
+[data-theme='dark'] .app-sidebar__footer {
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .app-sidebar__brand-mark {
+  color: #07111f;
+  background: linear-gradient(145deg, var(--brand-teal-bright), var(--brand-teal));
+}
+
+[data-theme='dark'] .app-sidebar__workspace-note {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .app-sidebar__link:hover,
+[data-theme='dark'] .app-sidebar__collapse:hover,
+[data-theme='dark'] .app-sidebar__mobile-close:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+[data-theme='dark'] .app-sidebar__link.is-active,
+[data-theme='dark'] .app-sidebar__group-trigger.has-active-child {
+  color: var(--color-blue-hover);
+  background: var(--color-blue-soft);
+}
+
+[data-theme='dark'] .app-sidebar__link.is-active .app-sidebar__link-icon,
+[data-theme='dark'] .app-sidebar__link--compact.is-active .app-sidebar__bullet {
+  color: var(--color-blue);
+  border-color: var(--color-blue);
+}
+
+[data-theme='dark'] .app-shell__backdrop {
+  background: rgba(2, 6, 23, 0.7);
+}
+
+[data-theme='dark'] .firm-switcher__badge,
+[data-theme='dark'] .user-menu__avatar {
+  color: #07111f;
+  background: var(--brand-teal-bright);
+  border-color: var(--brand-teal-bright);
+}
+
+[data-theme='dark'] .app-topbar__breadcrumbs {
+  border-color: var(--color-border);
+}
+
+/* Shared workspace surfaces ---------------------------------------------- */
+
+[data-theme='dark'] .app-shell :is(
+  .ui-card,
+  .surface,
+  .data-table,
+  .recorded-table,
+  .recorded-page-header,
+  .recorded-category-header,
+  .recorded-order-page__titlebar,
+  .recorded-purchase-page__titlebar,
+  [class$='-card'],
+  [class*='-card'],
+  [class*='__card'],
+  [class*='-panel'],
+  [class*='__panel'],
+  [class*='table-wrap']
 ) {
   color: var(--color-text-primary);
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
 }
 
-/* Common copy. Keep status pills and action icons out of this rule so their
-   semantic colors can remain meaningful. */
-
-[data-theme='dark'] :is(
-  .app-shell,
-  .website-content,
-  .firm-home,
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .page,
-  .search-page,
-  .not-found,
-  .placeholder-page,
-  .ds-shell,
-  .components-preview,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
-) :is(
-  p,
-  label,
-  dt,
-  dd,
-  th,
-  td,
-  caption,
-  .page-description,
-  [class*='__description'],
-  [class*='__hint'],
-  [class*='__meta'],
-  [class*='__subtitle'],
-  [class*='__empty'],
-  [class*='__date'],
-  [class*='__firm'],
-  [class*='__email'],
-  [class*='__role'],
-  [class*='__count'],
-  [class*='__note']
+[data-theme='dark'] .app-shell :is(
+  .ui-card__header,
+  .ui-card__footer,
+  .data-table__header,
+  .data-table__pagination,
+  .recorded-table__toolbar,
+  .recorded-table__pagination,
+  [class*='__toolbar'],
+  [class*='__filters'],
+  [class*='__tabs']
 ) {
-  color: var(--color-text-secondary) !important;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border);
 }
 
-[data-theme='dark'] :is(
-  .app-shell,
-  .website-content,
-  .firm-home,
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .page,
-  .search-page,
-  .not-found,
-  .placeholder-page,
-  .ds-shell,
-  .components-preview,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
-) :is(
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
+[data-theme='dark'] .app-shell :is(
+  .ui-card__title,
+  .data-table__title,
+  .recorded-page-header h1,
+  .recorded-category-header h1,
+  .recorded-order-page__titlebar h1,
+  .recorded-purchase-page__titlebar h1,
   [class*='__title'],
   [class*='__heading'],
   [class*='__name'],
@@ -167,133 +147,27 @@
   color: var(--color-text-primary) !important;
 }
 
-/* Feature-local surfaces and their separators. */
-
-[data-theme='dark'] :is(
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
-) :is(
-  .ui-card,
-  .data-table,
-  .surface,
-  [class$='-card'],
-  [class$='-surface'],
-  [class$='-form'],
-  [class$='-details'],
-  [class*='table-wrap'],
-  [class$='-table'],
-  [class*='__panel'],
-  [class*='__toolbar'],
-  [class*='__summary-area'],
-  [class*='__summary'],
-  [class*='__header']
-) {
-  color: var(--color-text-primary);
-  background-color: var(--color-surface);
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-sm);
-}
-
-[data-theme='dark'] :is(
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
-) :is(
-  [class$='-header'],
-  [class*='__header'],
-  [class$='-toolbar'],
-  [class*='__toolbar'],
-  [class$='-footer'],
-  [class*='__footer'],
-  [class*='__filters'],
-  [class*='__tabs']
+[data-theme='dark'] .app-shell :is(
+  p,
+  label,
+  dt,
+  dd,
+  th,
+  td,
+  caption,
+  [class*='__description'],
+  [class*='__hint'],
+  [class*='__meta'],
+  [class*='__subtitle'],
+  [class*='__empty'],
+  [class*='__note']
 ) {
   color: var(--color-text-secondary);
-  background-color: var(--color-surface-subtle);
-  border-color: var(--color-border);
 }
 
-/* Native controls are the most common source of invisible dark-mode text on
-   the legacy pages. */
+/* Inputs and legacy controls --------------------------------------------- */
 
-[data-theme='dark'] :is(
-  .app-shell,
-  .website-content,
-  .firm-home,
-  .dashboard-page,
-  .balance-page,
-  .categories-page,
-  .customers-page,
-  .expenses-page,
-  .fund-transfers-page,
-  .inventory-page,
-  .notifications-page,
-  .payment-in-page,
-  .payment-out-page,
-  .price-list-page,
-  .products-page,
-  .profit-loss-page,
-  .purchase-orders-page,
-  .purchases-page,
-  .reports-page,
-  .sales-orders-page,
-  .sales-page,
-  .settings-page,
-  .transactions-page,
-  .users-page,
-  .vendors-page,
-  .recorded-dashboard,
-  .recorded-order-page,
-  .recorded-purchase-page,
-  .sales-print-page-shell
-) :is(
+[data-theme='dark'] .app-shell :is(
   input:not([type='checkbox']):not([type='radio']):not([type='file']),
   select,
   textarea
@@ -314,68 +188,54 @@
   background: var(--color-surface);
 }
 
-[data-theme='dark'] :is(
-  .dashboard-page,
-  .categories-page,
-  .sales-page,
-  .sales-orders-page,
-  .purchases-page,
-  .purchase-orders-page,
-  .products-page,
-  .vendors-page,
-  .recorded-order-page,
-  .recorded-purchase-page
-) button:not(.ui-button):not(.login-submit):not(.recorded-primary-button):not(.recorded-add-row) {
-  color: var(--color-text-primary);
-  background: var(--color-surface-subtle);
+[data-theme='dark'] .app-shell :is(button:not(.ui-button), .recorded-icon-button) {
   border-color: var(--color-border);
 }
 
-/* Tables remain scannable: strong headers, readable cells, visible row
-   separators, and a hover state that does not wash out text. */
-
-[data-theme='dark'] :is(
-  table,
-  .data-table__table,
-  .recorded-table__table
+[data-theme='dark'] .app-shell :is(
+  .ui-card__footer,
+  .data-table__pagination,
+  .recorded-table__pagination,
+  .ui-modal__footer
 ) {
+  border-top-color: var(--color-border);
+}
+
+/* Tables ------------------------------------------------------------------ */
+
+[data-theme='dark'] .app-shell :is(table, .data-table__table, .recorded-table__table) {
   color: var(--color-text-primary);
   background: var(--color-surface);
   border-color: var(--color-border);
 }
 
-[data-theme='dark'] :is(table, .data-table__table, .recorded-table__table) :is(th, td) {
+[data-theme='dark'] .app-shell :is(table, .data-table__table, .recorded-table__table) :is(th, td) {
   border-color: var(--color-border) !important;
 }
 
-[data-theme='dark'] :is(table, .data-table__table, .recorded-table__table) th {
+[data-theme='dark'] .app-shell :is(table, .data-table__table, .recorded-table__table) th {
   color: var(--color-text-secondary) !important;
   background: var(--color-surface-subtle) !important;
 }
 
-[data-theme='dark'] :is(table, .data-table__table, .recorded-table__table) td {
+[data-theme='dark'] .app-shell :is(table, .data-table__table, .recorded-table__table) td {
   color: var(--color-text-secondary);
 }
 
-[data-theme='dark'] :is(table, .data-table__table, .recorded-table__table) tbody tr:hover {
+[data-theme='dark'] .app-shell :is(table, .data-table__table, .recorded-table__table) tbody tr:hover {
   background: var(--color-surface-hover) !important;
 }
 
-/* Semantic badges/statuses. These rules intentionally come after the generic
-   copy rules so a green, amber, blue or red state never becomes gray text. */
+/* Semantic statuses ------------------------------------------------------- */
 
 [data-theme='dark'] :is(
   .ui-badge--success,
-  .recorded-status,
-  .recorded-stock,
-  .recorded-detail-stock,
   .dashboard-status--success,
   [class*='status--active'],
   [class*='status--paid'],
   [class*='status--success'],
   [class*='stock--in-stock'],
-  [class*='stock--available'],
-  [class*='--success']
+  [class*='stock--available']
 ) {
   color: var(--color-success-strong) !important;
   background: var(--color-success-soft) !important;
@@ -384,14 +244,10 @@
 
 [data-theme='dark'] :is(
   .ui-badge--warning,
-  .recorded-status--approved,
-  .recorded-stock--low-stock,
-  .recorded-detail-stock--low-stock,
   .dashboard-status--warning,
   [class*='status--pending'],
   [class*='status--warning'],
-  [class*='stock--low'],
-  [class*='--warning']
+  [class*='stock--low']
 ) {
   color: var(--color-warning-strong) !important;
   background: var(--color-warning-soft) !important;
@@ -400,32 +256,24 @@
 
 [data-theme='dark'] :is(
   .ui-badge--danger,
-  .recorded-stock--out-of-stock,
-  .recorded-detail-stock--out-of-stock,
   .dashboard-status--danger,
   [class*='status--inactive'],
   [class*='status--overdue'],
   [class*='status--danger'],
-  [class*='stock--out'],
-  [class*='--danger']
+  [class*='stock--out']
 ) {
   color: var(--color-danger-strong) !important;
   background: var(--color-danger-soft) !important;
   border-color: var(--color-danger-border) !important;
 }
 
-[data-theme='dark'] :is(
-  .ui-badge--info,
-  .dashboard-status--info,
-  [class*='status--info'],
-  [class*='--info']
-) {
+[data-theme='dark'] :is(.ui-badge--info, .dashboard-status--info, [class*='status--info']) {
   color: var(--color-blue-hover) !important;
   background: var(--color-blue-soft) !important;
   border-color: var(--color-blue-border) !important;
 }
 
-/* Modal, drawer, dropdown and toast layers. */
+/* Modals and floating layers --------------------------------------------- */
 
 [data-theme='dark'] :is(
   .ui-modal,
@@ -442,12 +290,11 @@
 }
 
 [data-theme='dark'] :is(
-  .ui-modal__footer,
-  .ui-drawer__footer,
-  .ui-card__footer,
-  .ui-toast__description,
   .ui-modal__description,
-  .ui-drawer__description
+  .ui-drawer__description,
+  .ui-toast__description,
+  .ui-modal__footer,
+  .ui-drawer__footer
 ) {
   color: var(--color-text-secondary);
   background: var(--color-surface-subtle);
@@ -463,116 +310,194 @@
   background: var(--color-surface-hover);
 }
 
-/* Workspace chrome and the firm switcher should read as one surface. */
+/* Dashboard: override the legacy light palette completely ---------------- */
 
-[data-theme='dark'] .app-sidebar__brand-mark {
-  color: var(--color-text-inverse);
-  background: linear-gradient(145deg, var(--brand-teal-bright), var(--brand-teal));
-}
-
-[data-theme='dark'] .app-sidebar__workspace-note {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border);
-}
-
-[data-theme='dark'] .app-sidebar__collapse {
-  color: var(--color-text-secondary);
-}
-
-[data-theme='dark'] .app-sidebar__collapse:hover {
+[data-theme='dark'] .dashboard-page {
   color: var(--color-text-primary);
-  background: var(--color-surface-hover);
 }
 
-[data-theme='dark'] .app-topbar__breadcrumbs {
+[data-theme='dark'] .dashboard-page h1 {
+  color: var(--color-text-primary);
+}
+
+[data-theme='dark'] .dashboard-page__header > div:first-child > p:last-child {
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .dashboard-filter-button {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
   border-color: var(--color-border);
+  box-shadow: var(--shadow-xs);
 }
 
-[data-theme='dark'] .brand-lockup__name strong {
+[data-theme='dark'] .dashboard-filter-button:hover {
   color: var(--brand-teal-bright);
-}
-
-[data-theme='dark'] .brand-lockup__tagline {
-  color: var(--color-text-tertiary);
-}
-
-[data-theme='dark'] .user-menu__avatar,
-[data-theme='dark'] .firm-switcher__badge {
-  color: var(--color-text-inverse);
-  background: var(--brand-teal);
+  background: var(--color-surface-hover);
   border-color: var(--brand-teal);
 }
 
-[data-theme='dark'] .notification-button__dot,
-[data-theme='dark'] .notification-button__count {
-  border-color: var(--color-surface);
-}
-
-/* The small vendor module used CSS fallbacks before the token system was
-   introduced. Point those fallbacks at the active theme. */
-
-[data-theme='dark'] .vendors-page {
-  --surface: var(--color-surface);
-  --border: var(--color-border);
-  --text-muted: var(--color-text-secondary);
-}
-
-[data-theme='dark'] .vendors-error {
-  color: var(--color-danger-strong);
-  background: var(--color-danger-soft);
-  border: 1px solid var(--color-danger-border);
-}
-
-[data-theme='dark'] .vendors-loading {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
-}
-
-/* Dashboard metric cards keep their visual grouping without retaining pale
-   light-mode fills. */
-
-[data-theme='dark'] .dashboard-metric--green,
-[data-theme='dark'] .dashboard-quick-action--green {
-  background: linear-gradient(145deg, #163b31, #123129) !important;
-}
-
-[data-theme='dark'] .dashboard-metric--blue,
-[data-theme='dark'] .dashboard-quick-action--blue {
-  background: linear-gradient(145deg, #1a3650, #152c43) !important;
-}
-
-[data-theme='dark'] .dashboard-metric--mint,
-[data-theme='dark'] .dashboard-quick-action--mint {
-  background: linear-gradient(145deg, #153e39, #12332f) !important;
-}
-
-[data-theme='dark'] .dashboard-metric--peach,
-[data-theme='dark'] .dashboard-quick-action--peach {
-  background: linear-gradient(145deg, #49361f, #392a1b) !important;
-}
-
-[data-theme='dark'] .dashboard-metric--lavender,
-[data-theme='dark'] .dashboard-quick-action--lavender {
-  background: linear-gradient(145deg, #30284a, #27213d) !important;
-}
-
-[data-theme='dark'] .dashboard-metric--aqua {
-  background: linear-gradient(145deg, #173d46, #14323b) !important;
-}
-
-[data-theme='dark'] .dashboard-metric,
-[data-theme='dark'] .dashboard-panel,
-[data-theme='dark'] .dashboard-quick-action {
+[data-theme='dark'] .dashboard-metric {
   color: var(--color-text-primary);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme='dark'] .dashboard-metric--green { background: linear-gradient(145deg, #153b35, #123028) !important; }
+[data-theme='dark'] .dashboard-metric--blue { background: linear-gradient(145deg, #193650, #142b42) !important; }
+[data-theme='dark'] .dashboard-metric--mint { background: linear-gradient(145deg, #143e3a, #12312f) !important; }
+[data-theme='dark'] .dashboard-metric--peach { background: linear-gradient(145deg, #49371f, #382a1a) !important; }
+[data-theme='dark'] .dashboard-metric--lavender { background: linear-gradient(145deg, #30284a, #27213e) !important; }
+[data-theme='dark'] .dashboard-metric--aqua { background: linear-gradient(145deg, #173e47, #14323b) !important; }
+
+[data-theme='dark'] .dashboard-metric::after {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 68%);
+}
+
+[data-theme='dark'] .dashboard-metric__icon {
+  color: var(--brand-teal-bright);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme='dark'] .dashboard-metric__label,
+[data-theme='dark'] .dashboard-metric__value {
+  color: var(--color-text-primary);
+}
+
+[data-theme='dark'] .dashboard-metric__note {
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .dashboard-panel {
+  color: var(--color-text-primary);
+  background: var(--color-surface) !important;
   border-color: var(--color-border);
   box-shadow: var(--shadow-md);
 }
 
-[data-theme='dark'] .dashboard-metric__value,
-[data-theme='dark'] .dashboard-metric__label,
+[data-theme='dark'] .dashboard-panel__header h2 {
+  color: var(--color-text-primary);
+}
+
+[data-theme='dark'] .dashboard-panel__header h2 svg,
+[data-theme='dark'] .dashboard-panel__header a,
+[data-theme='dark'] .dashboard-empty-panel > span,
+[data-theme='dark'] .dashboard-quick-action svg {
+  color: var(--brand-teal-bright);
+}
+
+[data-theme='dark'] .dashboard-panel__header a:hover,
+[data-theme='dark'] .dashboard-alert-row:hover .dashboard-alert-row__copy strong,
+[data-theme='dark'] .dashboard-order-row:hover .dashboard-order-row__copy strong {
+  color: var(--brand-teal-bright);
+}
+
+[data-theme='dark'] .dashboard-empty-panel > span {
+  background: var(--brand-teal-soft);
+}
+
+[data-theme='dark'] .dashboard-empty-panel strong,
+[data-theme='dark'] .dashboard-alert-row__copy strong,
+[data-theme='dark'] .dashboard-order-row__copy strong,
+[data-theme='dark'] .dashboard-transactions-table td strong {
+  color: var(--color-text-primary);
+}
+
+[data-theme='dark'] .dashboard-empty-panel p,
+[data-theme='dark'] .dashboard-alert-row__copy small,
+[data-theme='dark'] .dashboard-order-row__copy small,
+[data-theme='dark'] .dashboard-sales-chart__value,
+[data-theme='dark'] .dashboard-sales-chart__label,
+[data-theme='dark'] .dashboard-sales-chart__summary {
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .dashboard-sales-chart__plot {
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 40px, var(--color-border) 41px, transparent 42px);
+  border-bottom-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-sales-chart__summary strong {
+  color: var(--brand-teal-bright);
+}
+
+[data-theme='dark'] .dashboard-alert-row,
+[data-theme='dark'] .dashboard-order-row {
+  border-bottom-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-alert-row__image,
+[data-theme='dark'] .dashboard-order-row__icon {
+  color: var(--brand-teal-bright);
+  background: var(--color-surface-subtle);
+}
+
+[data-theme='dark'] .dashboard-transactions-table-wrap {
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-transactions-table {
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .dashboard-transactions-table th {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border-bottom-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-transactions-table td {
+  border-bottom-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-transactions-table tbody tr:hover {
+  background: var(--color-surface-hover);
+}
+
 [data-theme='dark'] .dashboard-quick-action {
   color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .dashboard-quick-action:hover {
+  color: var(--color-text-primary);
+  border-color: var(--brand-teal);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme='dark'] .dashboard-quick-action--mint { background: #153b35 !important; }
+[data-theme='dark'] .dashboard-quick-action--blue { background: #193650 !important; }
+[data-theme='dark'] .dashboard-quick-action--green { background: #163c32 !important; }
+[data-theme='dark'] .dashboard-quick-action--lavender { background: #30284a !important; }
+[data-theme='dark'] .dashboard-quick-action--peach { background: #49371f !important; }
+
+/* Home and firm selection ------------------------------------------------- */
+
+[data-theme='dark'] .firm-home,
+[data-theme='dark'] .website-shell,
+[data-theme='dark'] .website-content {
+  color: var(--color-text-primary);
+  background: var(--color-background);
+}
+
+[data-theme='dark'] .firm-home :is(.firm-home__toolbar, .firm-card, .firm-home__empty, .firm-home__userbar),
+[data-theme='dark'] .website-content :is(.ui-card, .surface) {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme='dark'] .firm-home :is(.firm-home__description, .firm-home__count, .firm-card__details dt, .firm-home__empty p) {
+  color: var(--color-text-secondary);
+}
+
+/* Loading and reduced motion --------------------------------------------- */
+
+[data-theme='dark'] .route-loading,
+[data-theme='dark'] .app-loading-screen {
+  color: var(--color-text-secondary);
 }
 
 @media print {

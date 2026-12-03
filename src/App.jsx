@@ -1,4 +1,7 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import AppLoading from './components/app/AppLoading'
+import StabilityDataBanner from './components/dev/StabilityDataBanner'
 import { ToastProvider } from './components/ui'
 import { NAV_ROUTES } from './config/navigation'
 import { AppProvider } from './context/AppContext'
@@ -11,55 +14,54 @@ import {
   SuperAdminRoute,
   WorkspaceRoute,
 } from './routing/routeGuards'
-import BalancePage from './features/balance/pages/BalancePage'
-import CategoriesPage from './features/categories/pages/CategoriesPage'
-import CategoryDetailsPage from './features/categories/pages/CategoryDetailsPage'
-import CategoryFormPage from './features/categories/pages/CategoryFormPage'
-import ComponentsPreviewPage from './features/components-preview/pages/ComponentsPreviewPage'
-import StabilityDataBanner from './components/dev/StabilityDataBanner'
-import CustomersPage from './features/customers/pages/CustomersPage'
-import CustomerDetailsPage from './features/customers/pages/CustomerDetailsPage'
-import DashboardPage from './features/dashboard/pages/DashboardPage'
-import ExpensesPage from './features/expenses/pages/ExpensesPage'
-import FundTransfersPage from './features/fund-transfers/pages/FundTransfersPage'
-import InventoryOverviewPage from './features/inventory/pages/InventoryOverviewPage'
-import StockAdjustmentPage from './features/inventory/pages/StockAdjustmentPage'
-import StockInPage from './features/inventory/pages/StockInPage'
-import StockOutPage from './features/inventory/pages/StockOutPage'
-import StockTransferPage from './features/inventory/pages/StockTransferPage'
-import NotificationsPage from './features/notifications/pages/NotificationsPage'
-import PaymentInPage from './features/payment-in/pages/PaymentInPage'
-import PaymentOutPage from './features/payment-out/pages/PaymentOutPage'
-import PriceListPage from './features/price-list/pages/PriceListPage'
-import ProductCreatePage from './features/products/pages/ProductCreatePage'
-import ProductDetailsPage from './features/products/pages/ProductDetailsPage'
-import ProductsPage from './features/products/pages/ProductsPage'
-import ProfitLossPage from './features/profit-loss/pages/ProfitLossPage'
-import PurchaseOrderDetailsPage from './features/purchase-orders/pages/PurchaseOrderDetailsPage'
-import PurchaseOrdersPage from './features/purchase-orders/pages/PurchaseOrdersPage'
-import RecordedPurchaseForm from './features/purchase-orders/pages/RecordedPurchaseForm'
-import PurchaseDetailsPage from './features/purchases/pages/PurchaseDetailsPage'
-import PurchasesPage from './features/purchases/pages/PurchasesPage'
-import ReportsPage from './features/reports/pages/ReportsPage'
-import SaleDetailsPage from './features/sales/pages/SaleDetailsPage'
-import SalePrintPage from './features/sales/pages/SalePrintPage'
-import SalesPage from './features/sales/pages/SalesPage'
-import RecordedSalesOrderForm from './features/sales/components/RecordedSalesOrderForm'
-import SalesOrderDetailsPage from './features/sales-orders/pages/SalesOrderDetailsPage'
-import SalesOrdersPage from './features/sales-orders/pages/SalesOrdersPage'
-import SettingsPage from './features/settings/pages/SettingsPage'
-import TransactionsPage from './features/transactions/pages/TransactionsPage'
-import UserDetailsPage from './features/users/pages/UserDetailsPage'
-import UsersPage from './features/users/pages/UsersPage'
-import VendorsPage from './features/vendors/VendorsPage'
-import DesignSystemPage from './pages/DesignSystemPage'
-import FirmProfilePage from './pages/FirmProfilePage'
-import HomePage from './pages/HomePage'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import NotFoundPage from './pages/NotFoundPage'
-import PlaceholderPage from './pages/PlaceholderPage'
-import SearchPage from './pages/SearchPage'
+const BalancePage = lazy(() => import('./features/balance/pages/BalancePage'))
+const CategoriesPage = lazy(() => import('./features/categories/pages/CategoriesPage'))
+const CategoryDetailsPage = lazy(() => import('./features/categories/pages/CategoryDetailsPage'))
+const CategoryFormPage = lazy(() => import('./features/categories/pages/CategoryFormPage'))
+const ComponentsPreviewPage = lazy(() => import('./features/components-preview/pages/ComponentsPreviewPage'))
+const CustomersPage = lazy(() => import('./features/customers/pages/CustomersPage'))
+const CustomerDetailsPage = lazy(() => import('./features/customers/pages/CustomerDetailsPage'))
+const DashboardPage = lazy(() => import('./features/dashboard/pages/DashboardPage'))
+const ExpensesPage = lazy(() => import('./features/expenses/pages/ExpensesPage'))
+const FundTransfersPage = lazy(() => import('./features/fund-transfers/pages/FundTransfersPage'))
+const InventoryOverviewPage = lazy(() => import('./features/inventory/pages/InventoryOverviewPage'))
+const StockAdjustmentPage = lazy(() => import('./features/inventory/pages/StockAdjustmentPage'))
+const StockInPage = lazy(() => import('./features/inventory/pages/StockInPage'))
+const StockOutPage = lazy(() => import('./features/inventory/pages/StockOutPage'))
+const StockTransferPage = lazy(() => import('./features/inventory/pages/StockTransferPage'))
+const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
+const PaymentInPage = lazy(() => import('./features/payment-in/pages/PaymentInPage'))
+const PaymentOutPage = lazy(() => import('./features/payment-out/pages/PaymentOutPage'))
+const PriceListPage = lazy(() => import('./features/price-list/pages/PriceListPage'))
+const ProductCreatePage = lazy(() => import('./features/products/pages/ProductCreatePage'))
+const ProductDetailsPage = lazy(() => import('./features/products/pages/ProductDetailsPage'))
+const ProductsPage = lazy(() => import('./features/products/pages/ProductsPage'))
+const ProfitLossPage = lazy(() => import('./features/profit-loss/pages/ProfitLossPage'))
+const PurchaseOrderDetailsPage = lazy(() => import('./features/purchase-orders/pages/PurchaseOrderDetailsPage'))
+const PurchaseOrdersPage = lazy(() => import('./features/purchase-orders/pages/PurchaseOrdersPage'))
+const RecordedPurchaseForm = lazy(() => import('./features/purchase-orders/pages/RecordedPurchaseForm'))
+const PurchaseDetailsPage = lazy(() => import('./features/purchases/pages/PurchaseDetailsPage'))
+const PurchasesPage = lazy(() => import('./features/purchases/pages/PurchasesPage'))
+const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'))
+const SaleDetailsPage = lazy(() => import('./features/sales/pages/SaleDetailsPage'))
+const SalePrintPage = lazy(() => import('./features/sales/pages/SalePrintPage'))
+const SalesPage = lazy(() => import('./features/sales/pages/SalesPage'))
+const RecordedSalesOrderForm = lazy(() => import('./features/sales/components/RecordedSalesOrderForm'))
+const SalesOrderDetailsPage = lazy(() => import('./features/sales-orders/pages/SalesOrderDetailsPage'))
+const SalesOrdersPage = lazy(() => import('./features/sales-orders/pages/SalesOrdersPage'))
+const SettingsPage = lazy(() => import('./features/settings/pages/SettingsPage'))
+const TransactionsPage = lazy(() => import('./features/transactions/pages/TransactionsPage'))
+const UserDetailsPage = lazy(() => import('./features/users/pages/UserDetailsPage'))
+const UsersPage = lazy(() => import('./features/users/pages/UsersPage'))
+const VendorsPage = lazy(() => import('./features/vendors/VendorsPage'))
+const DesignSystemPage = lazy(() => import('./pages/DesignSystemPage'))
+const FirmProfilePage = lazy(() => import('./pages/FirmProfilePage'))
+const HomePage = lazy(() => import('./pages/HomePage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'))
+const SearchPage = lazy(() => import('./pages/SearchPage'))
 
 const PAGE_ROUTES = [
   { path: 'dashboard', module: 'Dashboard', element: <DashboardPage /> },
@@ -224,7 +226,9 @@ function App() {
       <ToastProvider>
         <AppProvider>
           <StabilityDataBanner />
-          <AppRoutes />
+          <Suspense fallback={<AppLoading />}>
+            <AppRoutes />
+          </Suspense>
         </AppProvider>
       </ToastProvider>
     </ThemeProvider>
